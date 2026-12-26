@@ -1,0 +1,52 @@
+name: Test and build Windows x64
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify the embedded Windows resources
+        run: |
+          python3 resources/build.py
+          git diff --exit-code -- app_windows_amd64.syso
+      - name: Run portable tests with the race detector
+        run: |
+          go vet -buildvcs=false ./...
+          go test -buildvcs=false -race -count=1 ./...
+      - name: Check and cross-compile Windows x64
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+        run: |
+          go vet -buildvcs=false ./...
+          go test -buildvcs=false -c -o "$RUNNER_TEMP/portlight.test.exe" .
+          mkdir -p dist/resources
+          go build -buildvcs=false -trimpath -ldflags="-s -w -H=windowsgui" -o dist/Portlight.exe .
+          cp LICENSE NOTICE docs/START-HERE.txt dist/
+          cp resources/*-LICENSE.txt resources/Go-PATENTS.txt dist/resources/
+          cd dist
+          sha256sum Portlight.exe > SHA256SUMS.txt
+      - name: Package the portable build
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Portlight-Windows-x64
+          path: dist/
+          if-no-files-found: error

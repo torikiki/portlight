@@ -1,0 +1,133 @@
+package main
+
+import (
+	"encoding/binary"
+	"fmt"
+
+	"testing"
+	"time"
+)
+
+func TestIPHelperRows(t *testing.T) {
+	for _, v6 := range []bool{false, true} {
+		for _, udp := range []bool{false, true} {
+			size := 24
+			start := 4
+			ipSize := 4
+			address := []byte{192, 168, 0, 9}
+			want := "192.168.0.9"
+			if udp {
+				size = 12
+				start = 0
+			}
+			if v6 {
+				size = 56
+				start = 0
+				ipSize = 20
+				address = []byte{0x20, 1, 0xd, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}
+				want = "2001:db8::1"
+				if udp {
+					size = 28
+				}
+			}
+			buf := make([]byte, 4+size)
+			buf[0] = 1
+			row := buf[4:]
+			if !udp {
+				if v6 {
+					row[48] = 5
+				} else {
+					row[0] = 5
+				}
+				copy(row[start+ipSize+4:], address)
+				binary.BigEndian.PutUint16(row[start+2*ipSize+4:], 443)
+			}
+			copy(row[start:], address)
+			binary.BigEndian.PutUint16(row[start+ipSize:], 56789)
+			binary.LittleEndian.PutUint32(row[size-4:], 98765)
+			items, err := decode(buf, v6, udp)
+			if err != nil || len(items) != 1 {
+				t.Fatalf("missing row %v", err)
+			}
+			e := items[0]
+			if e.PID != 98765 || e.Local != want || e.Port != 56789 || !udp && (e.Remote != want || e.Peer != 443) || udp && (e.Remote != "" || e.Proto != "UDP") {
+				t.Errorf("%+v", e)
+			}
+			if _, err = decode(buf[:len(buf)-1], v6, udp); err == nil {
+				t.Error("short row accepted")
+			}
+		}
+	}
+}
+func TestHistoryAndRates(t *testing.T) {
+	m := monitor{}
+	now := time.Now()
+	e := endpoint{Remote: "198.51.100.1", Path: "x", State: "Connecting"}
+	sample := func(n int) []record {
+		return m.update(now.Add(time.Duration(2*n)*time.Second), []endpoint{e}, map[uint64]traffic{1: {100 + uint64(200*n), 45}}, "")
+	}
+	if len(sample(0)) != 0 {
+		t.Error("baseline generated alert")
+	}
+	e.State = "Established"
+	sample(1)
+	if len(m.Events) != 1 || m.Graph[1].Down != 100 {
+		t.Fatal(m.snapshot)
+	}
+	e.Path = "y"
+	if len(sample(2)) != 1 || len(sample(3)) != 0 {
+		t.Error("first-seen detection failed")
+	}
+	for i := 4; i < 1700; i++ {
+		e.Path = fmt.Sprint(i)
+		sample(i)
+	}
+	if len(m.Events) != 1500 || len(m.Graph) != 60 || len(m.Alerts) != 200 {
+		t.Error("history bound failed")
+	}
+	m.update(now.Add(2*time.Hour), nil, map[uint64]traffic{1: {2, 3}, 2: {1000000, 2000000}}, "")
+	if m.Graph[59] != (rate{}) {
+		t.Error("adapter reset spike")
+	}
+}
+func TestValidation(t *testing.T) {
+	c := change{"block", "C:\\Program Files\\Demo & Co\\a.exe", "", 0}
+	if c.valid() != nil {
+		t.Fatal("valid path rejected")
+	}
+	for _, ip := range []string{"1.2.3.4", "2001:db8::1", "192.168.0.2"} {
+		c.IP = ip
+		if c.valid() != nil {
+			t.Error(ip)
+		}
+	}
+	for _, ip := range []string{"*", "::", "127.0.0.1", "1.2.3.4/0", "::ffff:192.168.0.1", "1.2.3.4,2.2.2.2"} {
+		c.IP = ip
+		if c.valid() == nil {
+			t.Error(ip)
+		}
+	}
+	c.IP = ""
+	for _, p := range []string{"", "x.exe", "C:\\..\\x.exe", "C:\\%temp%\\x.exe", "C:\\file.exe.txt", "C:\\bad\u202ef.exe", "\\\\server\\x.exe"} {
+		c.Path = p
+		if c.valid() == nil {
+			t.Error(p)
+		}
+	}
+	if ruleName("X", "") == ruleName("X", "1.2.3.4") || ruleName("X", "") != ruleName("x", "") {
+		t.Error("rule identity")
+	}
+}
+func TestActionScope(t *testing.T) {
+	s := &service{}
+	path := "C:\\Demo.exe"
+	ip := "198.51.100.2"
+	s.Live = []endpoint{{Path: path, Remote: ip}}
+	if !s.permitted(change{"block", path, ip, 0}) || s.permitted(change{"block", path, "198.51.100.3", 0}) || s.permitted(change{"remove", path, ip, 0}) {
+		t.Error("invalid scope")
+	}
+	s.Policy.Rules = []rule{{path, ip, true, 0}}
+	if !s.permitted(change{"remove", path, ip, 0}) || s.permitted(change{"remove", path, "", 0}) {
+		t.Error("removal scope")
+	}
+}

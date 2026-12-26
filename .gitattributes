@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.bin binary
+*.png binary
+*.syso binary
+# Go embeds the data verbatim. Keep the table and resource sources reproducible.
+resources/networks.tsv -text -diff linguist-generated=true
+resources/app.manifest text eol=lf
+resources/*.bin linguist-generated=true

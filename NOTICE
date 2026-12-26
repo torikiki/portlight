@@ -1,0 +1,28 @@
+Portlight
+Copyright 2026 Massimiliano Caudullo
+
+The Portlight Source-Available License in LICENSE applies to the project's
+original code and documentation. Keep LICENSE, including the Commons
+Clause notice, with redistributions. The following third-party materials
+retain their own terms.
+
+IPtoASN
+Frank Denis, https://iptoasn.com/
+Public Domain Dedication and License (PDDL 1.0)
+https://opendatacommons.org/licenses/pddl/1-0/
+The IPv4, IPv6 and organisation tables in resources/ are derived from
+the IPtoASN combined data snapshot dated 2026-11-01. BUILD.txt records
+its source archive checksum and the steps to regenerate the tables.
+
+flag-icons v7.3.2
+Copyright (c) 2013 Panayiotis Lipiridis
+https://github.com/lipis/flag-icons
+The flag bitmaps in resources/flags.bin were rendered from the 4:3 SVGs.
+The MIT licence is reproduced in resources/flag-icons-LICENSE.txt.
+
+Go runtime and standard library
+Copyright 2009 The Go Authors.
+https://go.dev/
+Portlight.exe includes Go runtime and standard library code. The Go
+licence and patent grant are in resources/Go-LICENSE.txt and
+resources/Go-PATENTS.txt.

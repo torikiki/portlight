@@ -1,0 +1,114 @@
+Portlight 2.4 native beta  |  x64 Windows 10 and 11
+
+The Windows executable uses Go 1.26.6 and the standard library only.
+The included COFF resource contains the icon and the asInvoker manifest.
+Python 3 can regenerate this file with python resources/build.py.
+
+To rebuild from this folder on Windows
+
+    go test -buildvcs=false ./...
+    go vet -buildvcs=false ./...
+    go build -buildvcs=false -trimpath -ldflags="-s -w -H=windowsgui" -o Portlight.exe .
+
+To cross-compile from Linux
+
+    GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags="-s -w -H=windowsgui" -o Portlight.exe .
+
+Components
+  desktop_windows.go     process entry, UAC, picker, tray and rule helper
+  native_windows.go      Win32 message loop and user actions
+  paint_windows.go       GDI renderer and DPI scaling
+  shapes_windows.go      GDI+ cards, sparklines and flags
+  identity_windows.go    Windows trust and service inspection
+  insights.go            offline networks, DNS, first seen, sorting and rates
+  tcp*.go                TCP statistics reader and elevated counter helper
+  layout.go / view.go    layout, hit testing, lists and decision queue
+  groups.go              connection groups, expansion and view preference
+  groups_layout.go       view switch, group controls and TCP rate display
+  group_disconnect.go    session snapshot, validation and review
+  group_disconnect_windows.go  confirmation and per-session checks
+  scan_windows.go        IP Helper and process ownership
+  connection.go          TCP rule scope, endpoint validation and matching
+  connection_windows.go  elevated owner lookup and single-session close
+  firewall_windows.go    Windows Firewall COM collection, Portlight blocks
+  catalog.go             full rule inventory, matching and combined filters
+  edits.go               field validation and verification
+  manage_windows.go      COM rule inspection and single-property updates
+  controls_windows.go    rule commands, editor input and elevation
+  rules_layout.go        list and property editor
+  backup_windows.go      Windows .wfw picker and policy backup or restore
+  gate_windows.go        WFP dynamic Ask session, user scope and timeout
+  event.go               blocked event decoding
+  model.go / main.go     history, rates and monitoring loop
+
+The non-Windows test suite checks synthetic socket data, rule validation,
+history and rate calculations, a simulated event payload, review queue,
+dashboard views and control positions. The Windows-only read tests and
+actual WFP enforcement require Windows. None of the tests creates a block.
+
+All required resources are included. No downloads are needed for a rebuild
+with the listed toolchain. Additional optional checks on Linux
+    go test -buildvcs=false -race ./...
+    GOOS=windows GOARCH=amd64 go vet -buildvcs=false ./...
+    GOOS=windows GOARCH=amd64 go test -buildvcs=false -c -o ../checks.exe .
+    PORTLIGHT_PREVIEW=/tmp go test -count=1 -buildvcs=false -run TestDesign
+    PORTLIGHT_PREVIEW=/tmp go test -count=1 -buildvcs=false -run TestConnectionLayout
+
+Both previews render synthetic data through the production layout as SVG.
+Native text rendering, font metrics and ellipses can differ.
+
+Data
+  IPtoASN by Frank Denis, Public Domain (PDDL 1.0).
+  https://iptoasn.com/
+  https://opendatacommons.org/licenses/pddl/1.0/
+  https://iptoasn.com/data/ip2asn-combined.tsv.gz
+  Source archive timestamp 2026-11-01 UTC. SHA-256
+  1634a0e449f3ee11088bba85493447a51007b44dff3ac18328f1f2d9127c0a9e
+  To refresh the data, supply a new copy of the compressed TSV to
+  python resources/network.py ip2asn-combined.tsv.gz
+  Rebuild and recheck lookup tests, which use well-known example networks.
+
+  Flags from flag-icons v7.3.2, https://github.com/lipis/flag-icons
+  See resources/flag-icons-LICENSE.txt. To regenerate, use Python 3 with
+  Pillow and CairoSVG and pass the upstream flags/4x3 folder to flags.py.
+  The executable includes these icons and offline tables via Go embed.
+
+Windows API references
+https://learn.microsoft.com/windows/win32/api/wintrust/nf-wintrust-winverifytrust
+https://learn.microsoft.com/windows/win32/api/winsvc/nf-winsvc-enumservicesstatusexw
+https://learn.microsoft.com/windows/win32/api/iphlpapi/nf-iphlpapi-getpertcpconnectionestats
+https://learn.microsoft.com/windows/win32/api/iphlpapi/nf-iphlpapi-setpertcpconnectionestats
+
+https://learn.microsoft.com/windows/win32/api/netfw/nf-netfw-inetfwpolicy2-get_rules
+https://learn.microsoft.com/windows/win32/api/netfw/nn-netfw-inetfwrule
+https://learn.microsoft.com/windows/win32/api/netfw/nf-netfw-inetfwrules-remove
+https://learn.microsoft.com/windows-server/administration/windows-commands/netsh-advfirewall
+
+Rules UI preview with synthetic data
+    PORTLIGHT_PREVIEW=/tmp go test -buildvcs=false -count=1 -run TestRulesScreen
+
+Windows validation plan
+  1. In a disposable local VM, compare both directions and disabled rules
+     against wf.msc. Check named rules, TCP ranges and a group rule.
+  2. Use a disposable test rule. Cancel the confirmation and verify no
+     change. Edit one field, enable/disable, and compare the refreshed
+     results with Windows. Modify it externally before confirming another
+     change and check the stale selection is rejected.
+  3. Check identical entries stay read only and shared names cannot be
+     deleted. Remove the unique test rule and verify other rules remain.
+  4. In the isolated VM only, export a new file, cancel an import, then
+     test a trusted round trip and verify the pre-restore file was created.
+     Compare the rule list and profile settings after each step.
+
+Connections validation on Windows
+  1. Open a test app with several TCP sessions sharing an IP and port.
+     Compare the count and PIDs in Individual and Grouped. Expand and
+     collapse with the button or arrow keys. Check a mixed-state group.
+  2. Toggle the view, quit fully and reopen. Check that the view persists.
+     Enable rates and compare group sums with the measured children.
+  3. In a disposable VM with only test traffic, select a group and cancel
+     the confirmation. Confirm the test sessions are unchanged.
+  4. In that VM, repeat with test sessions and let a member close before
+     confirming. Check that its replacement is excluded and the result
+     reports the skipped member. Repeat with a search limited to one PID.
+     Verify that unrelated sessions remain and firewall rules are unchanged.

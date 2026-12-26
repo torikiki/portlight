@@ -1,0 +1,280 @@
+PORTLIGHT    /    NATIVE WINDOWS x64    /    2.4 BETA
+
+FIRST RUN
+Choose Quit in the previous version before opening this one. Closing the
+main window only hides it. Existing Portlight firewall rules carry over.
+For a portable build, extract the ZIP and open Portlight.exe normally. No installation, browser,
+WebView, web server, service or custom driver is required. The executable
+is unsigned. Keep Windows security protections enabled. Source and build instructions are available at
+https://github.com/torikiki/portlight. The portable build includes a
+SHA256SUMS.txt file for checking the executable's integrity.
+
+Start with monitoring. The list refreshes automatically. Click an app to
+inspect its path, then choose Connections for individual IP addresses.
+Press / to search, Enter to finish a search, and Esc to clear it. Closing
+the monitor sends it to the tray. Click the gold P to reopen it. Quit
+exits the monitor and ends any active temporary Ask session.
+
+GROUPED CONNECTIONS    /    NEW IN 2.4
+
+Open Connections. Grouped is the default. Each numbered arrow represents
+TCP sessions with the same executable path, remote IP and remote port.
+When the program path is unavailable, the sessions must share a process
+ID (PID). A single connection appears on its own. Both inbound and
+outbound TCP sessions are included.
+
+Click the numbered arrow to expand or collapse a group. Click the rest
+of the row to select it. Press Right to expand or enter a group, Left to
+return to its heading or collapse it, and Enter to inspect the selection.
+Each member has its own PID, local endpoint, state and first-seen time.
+Mixed means the states differ. Inspect gives the breakdown. A group's
+first-seen time is the earliest observation of a current member.
+
+Use Individual to display every connection separately. The current view
+choice is saved in %APPDATA%\Portlight\connections-view.txt. The file
+contains only the word grouped or individual. Expanded groups last for
+the current session. If the file cannot be saved, the choice still works
+until you quit. No firewall setting changes when switching views.
+
+The count beside Search is the number of matching TCP sessions. Expanding
+a group leaves that count unchanged. A search filters the sessions before
+grouping. A complete IP and port matches either endpoint. Use PID 1234
+to match one process exactly.
+
+Enable rates adds download and upload to Connections. Group rows sum the
+measured members. A star means partial coverage. A dash means no sample.
+An idle measured session shows 0 B/s. In narrow windows with rates on,
+use Inspect to see the first-seen time.
+
+Disconnect group shows the eligible count. Windows asks for administrator
+permission and Portlight asks for confirmation. Only matching established
+IPv4 sessions from the selection are submitted. New sessions are excluded.
+Changed or unavailable sessions are skipped. A partial result reports how
+many requests succeeded, changed or failed. The limit is 2,000 sessions
+per confirmation. Narrow the search for larger groups. Disconnect can
+interrupt a transfer and does not prevent an app from reconnecting.
+
+Expand the group to disconnect just one member. If the executable path is
+unknown, also select a member to use Find & block app or Block endpoint.
+Firewall blocks apply to future traffic and may affect sessions outside
+the search. Check their scope in the confirmation.
+
+WINDOWS FIREWALL RULES    /    INTRODUCED IN 2.3
+
+Open Rules to see the Windows Firewall rule collection available to the
+current account. No import is needed. Simply opening the list makes no
+changes. It reloads on entry and every 30 seconds. Refresh also unpauses
+the view. The timestamp shows the last successful refresh.
+
+All rules resets the filter buttons. Portlight narrows the list to
+recognized Portlight blocks, including those from previous releases.
+Inbound / Outbound, Allowed / Blocked and Disabled can be combined.
+Allowed and Blocked refer to the rule's action, including disabled rules.
+A listed rule alone cannot tell you whether a particular packet will pass.
+Windows profile, policy priority, other rules and additional conditions
+can matter. This is a rule list, not a view of every low-level WFP filter.
+Temporary Ask mode decisions stay in their own window.
+
+Search by name, executable, protocol, service, path, address or port.
+Press / to search, Enter to finish typing and Esc to clear. Ctrl+V pastes.
+Try "port:443" for explicit ports or ranges, or "tcp inbound". Address
+queries match explicit IPs, subnets and ranges. A wildcard is not an
+explicit IP or port match. To show everything, clear search and click
+All rules. Page with the arrows or Page Up and Page Down.
+Apps > Firewall rules searches by executable name. Inspect the full path
+to distinguish copies. The Apps badge still summarizes Portlight blocks.
+
+INSPECT AND CHANGE
+  Select a rule and choose Inspect for details. Gold ! is a warning based
+  on the program, name, group, service or package. It can miss system rules
+  and can flag third-party apps. Check every rule before changing it.
+
+  Enable, Disable and Delete act on one rule. Review the selected rule in
+  the administrator confirmation. A changed or indistinguishable rule
+  will be rejected. Names shared by several rules cannot be deleted here.
+  Windows may deny edits to organization-managed or protected rules.
+
+  Edit rule offers supported properties for that rule. Select a property,
+  choose an option or type the replacement, then click Review change.
+  Only the selected field is saved. Switching fields discards an unsaved
+  value. Use Esc to cancel. A separate administrator prompt shows the
+  proposed change and rule details. Ordinary rules can have profiles,
+  action, direction, local/remote IPs, description, applicable ports, TCP
+  or UDP protocol, and eligible program paths changed. Advanced conditions
+  such as service bindings and IPsec are outside this editor.
+  Portlight blocks use the target to identify the rule. You can edit their
+  profiles, enable or disable them, or delete and recreate a changed target.
+  There is no bulk change. Do not edit access rules during a remote session.
+
+BACKUP AND RESTORE
+  Choose Export policy before making changes. Select a NEW .wfw file on a
+  local drive. Keep it private. The backup covers the Windows firewall
+  policy, not just visible or filtered rows. No policy is exported by
+  default. Export and restore use Windows netsh.exe directly.
+
+  Restore policy can replace the existing firewall rules AND profile
+  settings. This can interrupt network access or open services. Only
+  restore trusted backups on the local PC when disruption is safe.
+  Stop Ask mode first. Review the file and recovery path before confirming.
+  The destination folder must be writable. Portlight first exports the
+  current policy to Before-restore-<date>-<time>.wfw in the same folder.
+  If that export fails, import is cancelled. To recover, select the saved
+  Before-restore file using Restore policy and review the result. Managed
+  policies can still be enforced or reapplied independently of local rules.
+
+MONITORING FEATURES
+
+The gold download card and ivory upload card show adapter speeds. Each
+sparkline scales independently over the last 60 samples. Short windows
+hide the cards to leave more room for rows. Enlarge the window to restore
+the overview. None of the new monitoring options requires Ask mode.
+
+APPS
+  Signature checks use Windows to verify embedded Authenticode signatures
+  on accessible local executables. Select Inspect for the result and signer,
+  when available. Portlight uses cached trust data without an online
+  revocation check. A verified signature does not establish that an app is
+  safe. Catalog-only Windows files can show "No embedded signature".
+  Results describe the file on disk. A process could have loaded an earlier
+  version. The cache uses file size and modification time.
+
+  First seen is local time in this monitoring session. Apps groups by path,
+  or by PID when no path is available. Connections shows the first sample
+  of a session or the earliest sample among the current group members. An unresolved PID can be reused.
+
+  Enable rates requests administrator permission for a separate helper
+  under the same Windows account. It enables TCP byte counters on eligible
+  established connections across the PC, including other processes. The
+  monitor stays unelevated. No packet content is captured. Wait for two
+  samples, then click Sort to rank apps by upload, download or name.
+  A dash means no data. An asterisk means only some rows were measured.
+  Inspect reports the coverage. Idle sampled connections show 0 B/s.
+
+  Rates include sampled TCP data, including retransmissions. Short sessions,
+  loopback, scoped IPv6, UDP (including QUIC), and unavailable counters
+  can be missed. The adapter cards and per-app numbers can differ.
+  Stop rates or Quit ends sampling. The helper attempts to turn off the
+  counters it enabled on surviving connections. A forced exit can leave
+  them enabled until those connections close. No traffic rules are changed
+  by this option. Closing to tray and pausing the view keep sampling active.
+
+CONNECTIONS
+  Network shows the routing operator, autonomous system number (ASN) and
+  registration country from an offline IPtoASN snapshot. The country flag
+  does not establish a server's physical location. Shared hosting and CDNs
+  can serve many customers. Registration data can change. Local or unmapped
+  addresses show a dash. No destination addresses are sent to an IP service.
+
+  Click DNS off and confirm to request reverse DNS (PTR) names using the
+  Windows resolver. This can disclose public destination IPs from the live
+  list and session history to your resolver. A PTR name may be missing or
+  differ from the site used. Click DNS on to stop and clear the session
+  cache. Requests already submitted may finish. Limit of 4,096 addresses
+  per activation. The setting is off on every launch.
+
+  Inspect lists services hosted by a live PID when Windows permits it.
+  Shared services cannot be attributed to individual connections with
+  certainty. Historical rows omit current service names. Search by app,
+  PID, IP, network, ASN, signer, service or resolved hostname. Matching
+  apps retain their full totals when a destination matches your search.
+
+CONNECTIONS WITHOUT A PROGRAM PATH
+
+Select a TCP row in Connections. You do not need Ask mode. A process ID
+(PID) by itself does not identify a file. Portlight may show a name from
+the process list as a hint. It never uses that hint as a rule target.
+
+Find & block app asks Windows for a fresh, elevated path lookup and checks
+the local and remote addresses, ports and owner PID. Read the full path
+before confirming. A program block covers ALL destinations for that file,
+including future instances. Cancel if the owner is a shared Windows host
+or a program you do not recognize.
+
+Block endpoint creates a persistent outbound TCP rule for that one remote
+IP and remote port. Where a path can be verified it is scoped to the app.
+If no path is available, review the ALL APPS warning. An all-apps block
+can affect unrelated programs sharing a server. Choosing No cancels it.
+To add an all-apps rule after a connection has disappeared, open Rules,
+type an exact IP and port in the search box (for example 192.0.2.1:443
+or [2001:db8::1]:443), and choose Block typed IP:port. This is a new
+outbound restriction. It does not imply the connection was outbound.
+Select the rule in Rules and click Delete to undo it.
+
+Disconnect closes one selected, established IPv4 TCP session after an
+administrator prompt and confirmation. It checks both endpoints and the
+owner again just before the Windows request. Windows identifies the socket
+by addresses and ports. The check and closing operation are separate.
+Apps can reconnect. Disconnect can interrupt work or a download.
+An already established session may remain visible after adding a rule.
+
+ASK MODE    /    OPT-IN EXPERIMENT
+
+Only use this at the local PC when a short network interruption is safe.
+Do not start during live trading, remote access, an important transfer,
+or a call. It can disconnect already running apps, including MT5 and VPNs.
+Test in an isolated Windows VM first if possible. Do not rely on this
+beta as the only protection for sensitive work.
+
+1. Select Start Ask mode. Review the warning, the Windows elevation prompt
+   and the final confirmation. This uses a separate copy of the same EXE.
+   Elevation must use the same account. Normal monitoring stays unelevated.
+2. While the separate Ask window is active, temporary Windows Filtering
+   Platform rules are designed to reject matching non-loopback outbound
+   attempts for the current Windows user, including LAN access. This starts
+   with no approvals, including for previously observed applications.
+3. Open a nonessential app that normally accesses the network. A reported
+   attempt appears in the queue. Inspect the complete device path before
+   deciding. Repeated attempts for the same app update one entry. Windows
+   can throttle or omit event notifications. Unknown or unconventional
+   app paths may be ineligible for approval.
+4. Allow for session exempts that application path from this temporary block
+   for ALL destinations. Retry in the application or reopen it. The original
+   attempt was rejected. Other Windows Firewall rules remain in force.
+   Keep blocked leaves the restriction in place or revokes an approval.
+5. Press Esc in the Ask window, select Stop or close that window to end it.
+   It also ends after 10 minutes or when the parent monitor exits. Temporary
+   decisions disappear together, including Keep blocked. Apps can retry
+   automatically once the session ends.
+
+If networking is disrupted, stop Ask mode immediately. If its window is
+unresponsive, end the Portlight processes in Task Manager. Windows removes
+the dynamic filters when the filtering session ends. Reopen affected apps.
+Persistent rules made from the monitor are separate and will remain.
+
+WHAT IS COVERED
+Ask mode uses IPv4 and IPv6 outbound authorization layers. It does not cover
+all computer traffic. Loopback, other accounts, services running as SYSTEM
+and connections made on your behalf under another identity may fall outside
+its scope. The queue is per executable path, not per website or publisher.
+If event collection is disabled, Ask mode declines to start. It never
+switches on auditing or changes the Windows default outbound policy.
+
+MONITOR AND PERMANENT BLOCKS
+The monitor samples TCP connections in both directions every two seconds.
+It can miss short connections. Sockets lists TCP listeners and local UDP
+ports. The graph combines non-loopback adapters and can double-count VPNs.
+New apps is observational and resets on restart. Pause freezes this view
+only. Session history is kept in memory, up to 1,500 TCP events and 200
+first-seen app alerts. DNS lookups are off by default.
+
+Block app and Block IP create persistent outbound rules across profiles.
+Block a program selects a local executable before you open it. A block can
+disrupt shared services. IPs can change and be shared by multiple websites.
+Use Rules > Portlight to see compatible Portlight blocks from earlier versions.
+To undo a block, select it in Rules and click Delete. If necessary
+open wf.msc in Windows, select Outbound Rules, check the program path and
+destination, and remove only the matching rule named "Portlight - ..." with
+description "Portlight outbound control v1". Do not reset the firewall.
+
+VALIDATION
+Cross-compiled on Linux. Logic, event parsing and simulated layout checks
+passed. The program has not been run on Windows. The native interface,
+signatures, service and TCP reads, DNS, administrator prompts, live
+blocking, group and single disconnects, rule edits, policy export/import
+and cleanup still need Windows verification. No live firewall policy was modified during testing.
+Keep antivirus and existing Windows Firewall protections on.
+
+Microsoft references
+https://learn.microsoft.com/windows/win32/fwp/best-practices
+https://learn.microsoft.com/windows/win32/fwp/ale-re-authorization
+https://learn.microsoft.com/windows/win32/api/fwpmu/nf-fwpmu-fwpmneteventsubscribe1

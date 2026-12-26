@@ -1,0 +1,33 @@
+# Local builds and test output
+*.exe
+*.exe~
+*.test
+*.prof
+*.zip
+/portlight
+/dist/
+/out/
+/coverage.out
+/coverage.html
+__pycache__/
+*.pyc
+
+# Local settings, network captures and firewall backups
+.env
+.env.*
+*.wfw
+*.etl
+*.pcap
+*.pcapng
+*.log
+connections-view.txt
+*.pem
+*.key
+*.pfx
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
