@@ -7,14 +7,14 @@ import (
 
 // The two choices share a single track, with one active segment.
 func (p *panel) connectionSwitch(c painter, x, y int) {
-	c.round(x, y, 202, 34, 17, 0x1c2030, 0x1c2030)
+	c.round(x, y, 202, 34, 17, 0x1b304d, 0x1b304d)
 	for i, name := range []string{"Grouped", "Individual"} {
 		a := []string{"grouped", "individual"}[i]
 		left := x + 2 + 99*i
 		color := muted
 		if (i == 1) == p.individual {
-			c.round(left, y+2, 99, 30, 15, 0x3c3120, 0x3c3120)
-			color = gold
+			c.round(left, y+2, 99, 30, 15, selectedBG, selectedBG)
+			color = accent
 		} else if p.hover == a {
 			color = white
 			c.round(left, y+2, 99, 30, 15, 0x2a3045, 0x2a3045)
@@ -28,9 +28,9 @@ func (p *panel) connectionName(c painter, e entry, y, rh int, moreChildren bool)
 	if e.group() {
 		n := number(len(e.rows))
 		width := max(45, 28+len(n)*9)
-		fill, ink := 0x352d20, gold
+		fill, ink := selectedBG, accent
 		if p.expanded[e.id] || p.hover == "expand"+e.id {
-			fill, ink = gold, bg
+			fill, ink = accent, bg
 		}
 		c.round(41, cy-13, width, 26, 10, fill, fill)
 		pts := []point{{51, cy - 4}, {55, cy}, {51, cy + 4}}
@@ -45,7 +45,7 @@ func (p *panel) connectionName(c painter, e entry, y, rh int, moreChildren bool)
 	if e.child() {
 		color := 0x4c5267
 		if p.selected == e.id {
-			color = gold
+			color = accent
 		}
 		if moreChildren {
 			c.line([]point{{53, cy}, {53, y + rh}}, 0x4c5267, 1)
@@ -65,7 +65,7 @@ func (p *panel) drawConnectionRates(c painter, e entry, x, y, width, rh int) {
 			t = rateText(val)
 			ink = white
 			if i == 1 {
-				ink = gold
+				ink = accent
 			}
 			if n < len(e.rows) {
 				t += " *"

@@ -60,7 +60,7 @@ func TestNativeObservations(t *testing.T) {
 				continue
 			}
 			_, on, ok := readTCP(row)
-			t.Log("Counter readable", ok, "enabled", on)
+			t.Log("Counter readable", ok, "enabled", on, "direction", directionNames[tcpDirection(row)])
 			break
 		}
 	}

@@ -367,7 +367,7 @@ func inventory(s snapshot, f filters, query string) []entry {
 	return out
 }
 func (r firewallRule) canChange() bool {
-	return r.Name != "" && safeString(r.Name) == r.Name && r.Enabled != -999 && r.Direction != -999 && r.Action != -999 && r.Protocol != -999 && r.Profiles != -999
+	return !lockName(r.Name) && r.Name != "" && safeString(r.Name) == r.Name && r.Enabled != -999 && r.Direction != -999 && r.Action != -999 && r.Protocol != -999 && r.Profiles != -999
 }
 func plain(s string) bool {
 	return s != "" && len(s) <= 1024 && strings.TrimSpace(s) == s && safeString(s) == s && strings.IndexFunc(s, unicode.IsControl) == -1

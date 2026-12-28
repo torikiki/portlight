@@ -18,7 +18,7 @@ func monitorMain() {
 	defer close(stop)
 	go s.run(stop)
 	go s.identities(stop)
-	runWindow(&window{panel: panel{individual: loadIndividual(connectionModeFile())}, svc: s, finished: make(chan completion, 4)})
+	runWindow(&window{panel: panel{tab: dashboard, plan: lockPlan{Mode: both, Minutes: 5}, individual: loadIndividual(connectionModeFile())}, svc: s, finished: make(chan completion, 4)})
 }
 
 type completion struct {
@@ -26,6 +26,10 @@ type completion struct {
 	msg string
 }
 type window struct {
+	runLock      *lockRun
+	trayLock     string
+	lockRevision uint64
+	lockPending  bool
 	panel
 	meterEvent  uintptr
 	meterDone   chan error
@@ -43,7 +47,10 @@ func (w *window) refresh() {
 	if w.guard != nil {
 		w.rows = w.requests.rows(w.query)
 	} else {
-		if w.tab == 1 {
+		if w.tab >= dashboard {
+			w.rows = nil
+			w.offset = 0
+		} else if w.tab == 1 {
 			w.connections()
 		} else if w.tab == 5 {
 			w.rows = inventory(w.snap, w.filter, w.query)
@@ -90,6 +97,8 @@ func (w *window) tick() {
 		return
 	}
 	w.pollMeter()
+	w.pollLock()
+	w.indicateLock()
 	for len(w.finished) > 0 {
 		e := <-w.finished
 		if e.ask {
@@ -146,6 +155,9 @@ func (w *window) inspect(e entry) {
 		return
 	} else {
 		b.WriteString(w.more(e))
+		if w.tab == 1 && len(e.rows) > 0 {
+			fmt.Fprintf(&b, "\nDirection    %s    /    %s\n", directionNames[e.rows[0].direction()], e.rows[0].Scope)
+		}
 		for i, r := range e.rows {
 			if i == 12 {
 				if e.group() {
@@ -188,6 +200,12 @@ func (w *window) command(b hit) {
 		w.notice = ""
 	}
 	defer w.refresh()
+	if w.prepareBlockAll(b.action) {
+		b.action = "tab7"
+	}
+	if !w.ask && w.lockCommand(b.action) {
+		return
+	}
 	if w.ruleCommand(b) {
 		return
 	}
@@ -247,21 +265,23 @@ func (w *window) command(b hit) {
 		w.paused = false
 		go w.svc.refresh()
 	case "help":
-		if !w.ask && w.tab == 1 {
-			w.dialog("Connections    /    Portlight 2.4\n\nGrouped combines TCP sessions with the same executable path, remote IP and port. If the path is unknown, only sessions from the same PID are combined. Search narrows the sessions included in each group. Individual shows one row per session. Portlight remembers this choice.\n\nClick the numbered arrow to expand a group. Use Left and Right to collapse and expand, and Enter to inspect. Mixed means the sessions have different TCP states. First seen is the earliest observation among current members.\n\nEnable rates measures TCP download and upload. An asterisk marks a partial sum. A dash means no sample.\n\nDisconnect group asks for confirmation before ending matching established IPv4 sessions. The app can reconnect. Block actions create persistent outbound firewall rules. A block can affect future sessions beyond the search results.", 64)
+		if !w.ask && w.tab == lockdown {
+			w.dialog("Lockdown    /    All users and applications\n\nChoose incoming, outgoing or both. Internet only preserves ordinary private LAN addresses. A proxy or VPN on the LAN may relay traffic. Internet + LAN includes local devices.\n\nA timer starts after administrator confirmation. Quit ends timed blocks, but closing to the tray keeps them running. Persistent rules survive restart. Restore connectivity removes the dedicated blocks.\n\nFor manual recovery open wf.msc and inspect both rule lists for Portlight - Network lockdown - Incoming or Outgoing. Remove only the dedicated rules. Never test over remote access.", 64)
+		} else if !w.ask && w.tab == 1 {
+			w.dialog("Connections    /    Portlight 2.6\n\nDirection uses the TCP handshake. Unknown means Windows could not confirm the initiator.\n\nGrouped combines TCP sessions with the same executable path, remote IP and port. If the path is unknown, only sessions from the same PID are combined. Search narrows the sessions included in each group. Individual shows one row per session. Portlight remembers this choice.\n\nClick the numbered arrow to expand a group. Use Left and Right to collapse and expand, and Enter to inspect. Mixed means the sessions have different TCP states. First seen is the earliest observation among current members.\n\nEnable rates measures TCP download and upload. An asterisk marks a partial sum. A dash means no sample.\n\nDisconnect group asks for confirmation before ending matching established IPv4 sessions. The app can reconnect. Block all incoming and Block all outgoing open a PC-wide review, independent of filters. Per-app and endpoint blocks create persistent outbound firewall rules. A block can affect future sessions beyond the search results.", 64)
 		} else if !w.ask && w.tab == 5 {
-			w.dialog("Rules    /    Windows Firewall\n\nAll rules shows the collection Windows exposes to Portlight. Search for a name, path, service, protocol, IP, or port. Use port:443 for port matches only. Press / to search, then Enter. Click filters to combine them. All rules resets filters. Esc clears the search.\n\nInspect shows rule details. A gold ! warns about possible system or service rules. Windows may restrict managed rules. Edit one field at a time. Portlight blocks keep their original targets. Shared names cannot be deleted here.\n\nExport policy saves a .wfw file with the entire local firewall policy. Restore policy can replace rules and settings. Use a trusted file only. A recovery copy will be saved alongside it.\n\nRefresh reloads the list. Apps continues to show Portlight block badges only.", 64)
+			w.dialog("Rules    /    Windows Firewall\n\nAll rules shows the collection Windows exposes to Portlight. Search for a name, path, service, protocol, IP, or port. Use port:443 for port matches only. Press / to search, then Enter. Click filters to combine them. All rules resets filters. Esc clears the search.\n\nInspect shows rule details. An amber ! warns about possible system or service rules. Windows may restrict managed rules. Edit one field at a time. Portlight blocks keep their original targets. Shared names cannot be deleted here.\n\nExport policy saves a .wfw file with the entire local firewall policy. Restore policy can replace rules and settings. Use a trusted file only. A recovery copy will be saved alongside it.\n\nRefresh reloads the list. Apps continues to show Portlight block badges only.", 64)
 		} else if w.ask {
 			w.dialog("Ask mode   /   Temporary outbound control\n\nWindows blocks matching attempts first. Click a row to inspect the full Windows device path and the latest destination. Allow for session lets the program retry any destination. Keep blocked maintains the session block. Existing Windows rules still apply.\n\nOnly attempts attributed to your Windows account are covered. Local loopback, other users and services running as SYSTEM are outside this scope. Windows can omit or throttle events. If something is missing, close this window.\n\nPress Esc or close the Ask window to end all temporary decisions.", 64)
 		} else {
-			w.dialog("Portlight 2.4   /   Native beta\n\nEnable rates starts optional TCP counters. A dash means no sample. An asterisk marks partial coverage. Click the sort control to cycle through name, upload and download.\n\nSignature checks use embedded signatures and local Windows trust data. Catalog-only files may have no embedded signature. No live revocation check is performed. Network names and flags come from the bundled IPtoASN snapshot. Optional reverse DNS gives a hostname hint only.\n\nApps and History omit loopback. Connections includes both TCP directions. Sockets lists TCP listeners and local UDP ports. Short connections can be missed between samples. Totals include all active non-loopback adapters, including VPNs.\n\nNew apps shows executable paths first seen after the initial sample. Alerts are observational. Pause freezes this view only. Press / to search, then Enter. Use the arrow keys to select and Enter to inspect.\n\nBlock app covers the executable. Block IP covers one address for that app. Block endpoint restricts one address and TCP port. It can affect all applications if the path is unavailable. Check the confirmation. Disconnect ends one active IPv4 session. Disconnect group covers matching established IPv4 sessions. To undo a persistent rule, use Rules. The separate Ask window applies temporary controls for your account and can interrupt open connections.\n\nClosing the monitor sends it to the tray. Quit stops monitoring and ends Ask mode. Permanent rules remain.", 64)
+			w.dialog("Portlight 2.6   /   Native beta\n\nBlock all incoming or Block all outgoing opens Lockdown for the entire PC. Review the direction, scope and duration before confirming. Use Restore connectivity to undo the block.\n\nEnable rates starts optional TCP counters. A dash means no sample. An asterisk marks partial coverage. Click the sort control to cycle through name, upload and download.\n\nSignature checks use embedded signatures and local Windows trust data. Catalog-only files may have no embedded signature. No live revocation check is performed. Network names and flags come from the bundled IPtoASN snapshot. Optional reverse DNS gives a hostname hint only.\n\nApps and History omit loopback. Connections includes both TCP directions. Sockets lists TCP listeners and local UDP ports. Short connections can be missed between samples. Totals include all active non-loopback adapters, including VPNs.\n\nNew apps shows executable paths first seen after the initial sample. Alerts are observational. Pause freezes this view only. Press / to search, then Enter. Use the arrow keys to select and Enter to inspect.\n\nBlock app covers the executable. Block IP covers one address for that app. Block endpoint restricts one address and TCP port. It can affect all applications if the path is unavailable. Check the confirmation. Disconnect ends one active IPv4 session. Disconnect group covers matching established IPv4 sessions. To undo a persistent rule, use Rules. The separate Ask window applies temporary controls for your account and can interrupt open connections.\n\nClosing the monitor sends it to the tray. Quit stops monitoring and ends Ask mode. Permanent rules remain.", 64)
 		}
 	case "quit":
-		if w.ask || w.dialog("Quit Portlight? Temporary Ask decisions will end. Persistent Windows Firewall rules stay in place.", 0x124) == 6 {
+		if w.ask || w.dialog("Quit Portlight? Timed lockdown and temporary Ask decisions will end. Persistent Windows Firewall rules stay in place.", 0x124) == 6 {
 			user.NewProc("PostQuitMessage").Call(0)
 		}
 	case "ask":
-		if w.ask || w.asking {
+		if w.ask || w.asking || w.hasLock() || w.waiting {
 			return
 		}
 		if w.dialog("Ask mode can immediately disconnect apps on this Windows account. Avoid using it during live trading, remote access or important downloads.\n\nOpen the separate administrator window? You will confirm again before filtering starts.", 0x134) != 6 {
@@ -335,6 +355,7 @@ func (w *window) command(b hit) {
 				}
 			}
 			w.tab = 1
+			w.direction = 0
 			w.offset = 0
 			w.selected = ""
 		}
@@ -442,6 +463,13 @@ func (w *window) command(b hit) {
 	default:
 		if strings.HasPrefix(b.action, "tab") && !w.ask {
 			w.tab = int(b.action[3] - '0')
+			if w.tab == 1 {
+				w.direction = 0
+			}
+			if w.tab == lockdown {
+				w.paused = false
+				go w.svc.refresh()
+			}
 			if w.tab == 5 {
 				w.filter = filters{}
 				w.paused = false
@@ -517,6 +545,9 @@ func (w *window) key(k uintptr) {
 	w.refresh()
 }
 func (w *window) char(k uintptr) {
+	if !w.ask && w.tab >= dashboard {
+		return
+	}
 	if d := w.edit; d != nil {
 		if len(d.fields[d.index].options) > 0 {
 			return
@@ -572,7 +603,7 @@ func runWindow(w *window) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	w.ask = w.guard != nil
-	name, title := "PortlightDesktop2", "Portlight 2.4   •   Network activity"
+	name, title := "PortlightDesktop2", "Portlight 2.6   •   Network activity"
 	if w.ask {
 		name, title = "PortlightAsk2", "Portlight   •   Ask mode   |   Temporary outbound filtering"
 	}
@@ -597,7 +628,11 @@ func runWindow(w *window) {
 				if b == 0x202 || b == 0x405 {
 					showWindow(h)
 				} else if b == 0x205 {
-					w.command(hit{action: "quit"})
+					if w.ask {
+						w.command(hit{action: "quit"})
+					} else {
+						w.trayMenu()
+					}
 				}
 				return 0
 			case 0x10:
@@ -653,6 +688,7 @@ func runWindow(w *window) {
 			}
 			if recreate != 0 && uintptr(event) == recreate {
 				w.tray = notify(h, 0, "", "")
+				w.trayLock = ""
 				if !w.tray {
 					showWindow(h)
 				}
@@ -697,6 +733,7 @@ func runWindow(w *window) {
 	hwnd.Store(h)
 	defer hwnd.Store(0)
 	w.tray = notify(h, 0, "", "")
+	w.trayLock = ""
 	defer notify(h, 2, "", "")
 	timer, _, _ := user.NewProc("SetTimer").Call(h, 1, 650, 0)
 	if timer == 0 {

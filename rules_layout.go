@@ -22,8 +22,8 @@ func (p *panel) drawRules(c painter, btn drawButton, label drawLabel, add addHit
 		width := []int{88, 100, 95, 107, 94, 92, 98}[i]
 		act := "filter" + number(i)
 		if p.filter.active(i) {
-			c.round(x, y, width, 34, 17, 0x42351e, 0x302718)
-			c.label(x, y, width, 34, 14, gold, true, true, t)
+			c.round(x, y, width, 34, 17, selectedBG, selectedBG)
+			c.label(x, y, width, 34, 14, accent, true, true, t)
 			add(x, y, width, 34, act, "")
 		} else {
 			btn(x, y, width, t, act, 0)
@@ -33,11 +33,11 @@ func (p *panel) drawRules(c painter, btn drawButton, label drawLabel, add addHit
 	btn(w-132, y, 108, "Refresh", "refresh", 0)
 	y += 45
 	sw := min(442, w-484)
-	c.round(24, y, sw, 34, 17, 0x191d2b, 0x191d2b)
+	c.round(24, y, sw, 34, 17, 0x142641, 0x142641)
 	q, ink := p.query, text
 	if p.searching {
 		q += "|"
-		ink = gold
+		ink = accent
 	} else if q == "" {
 		q = "Search rule, app, IP, port or protocol     /"
 		ink = muted
@@ -59,7 +59,7 @@ func (p *panel) drawRules(c painter, btn drawButton, label drawLabel, add addHit
 		return ""
 	}
 	btn(w-289, y, 126, "Export policy", enable(true, "export"), white)
-	btn(w-155, y, 131, "Restore policy", enable(!p.asking, "restore"), amber)
+	btn(w-155, y, 131, "Restore policy", enable(!p.asking && !p.hasLock(), "restore"), amber)
 	y += 45
 	bottom := h - 137
 	cols := []int{42, w * 34 / 100, w * 47 / 100, w * 61 / 100, w * 77 / 100, w * 89 / 100, w - 29}
@@ -80,11 +80,11 @@ func (p *panel) drawRules(c painter, btn drawButton, label drawLabel, add addHit
 		v := e.fw
 		if e.id == p.selected {
 			c.round(29, y, w-58, rh-1, 12, selectedBG, selectedBG)
-			c.round(30, y+9, 4, rh-19, 2, gold, gold)
+			c.round(30, y+9, 4, rh-19, 2, accent, accent)
 		} else if p.hover == "row"+e.id {
-			c.round(29, y, w-58, rh-1, 12, 0x1a2030, 0x1a2030)
+			c.round(29, y, w-58, rh-1, 12, 0x162c48, 0x162c48)
 		} else if i != p.offset {
-			c.fill(42, y, w-84, 1, 0x212433)
+			c.fill(42, y, w-84, 1, 0x1c314e)
 		}
 		add(24, y, w-48, rh-1, "row", e.id)
 		cell := func(j, indent int, a, b string, ink int, bold bool) {
@@ -110,13 +110,13 @@ func (p *panel) drawRules(c painter, btn drawButton, label drawLabel, add addHit
 		if v.caution() {
 			tone, mark = 0x493720, "!"
 		} else if v.Managed {
-			tone, mark = gold, "P"
+			tone, mark = accent, "P"
 		} else if v.Name != "" {
 			mark = strings.ToUpper(string([]rune(v.heading())[0]))
 		}
 		fg := white
 		if v.caution() {
-			fg = gold
+			fg = accent
 		} else if v.Managed {
 			fg = bg
 		}
@@ -163,7 +163,7 @@ func (p *panel) drawRules(c painter, btn drawButton, label drawLabel, add addHit
 	y = bottom
 	sel, ok := p.chosen()
 	title := "Select a rule to inspect or change it"
-	summary := "Gold ! marks a possible Windows, service or grouped rule. Filters can be combined."
+	summary := "Amber ! marks a possible Windows, service or grouped rule. Filters can be combined."
 	tone := muted
 	can, toggle := false, "Enable"
 	remove := false
@@ -180,7 +180,10 @@ func (p *panel) drawRules(c painter, btn drawButton, label drawLabel, add addHit
 			tone = amber
 			summary = "Possible system or service rule. Review before changing.    " + summary
 		}
-		if !can {
+		if lockName(r.Name) {
+			tone = amber
+			summary = "Use Lockdown > Restore connectivity to remove the dedicated rules."
+		} else if !can {
 			tone = amber
 			summary = "Read only. Refresh or inspect the rule for missing details or identical copies."
 		} else if r.sameName > 1 {
@@ -203,7 +206,7 @@ func (p *panel) drawRules(c painter, btn drawButton, label drawLabel, add addHit
 		c.label(w-238, y+6, 112, 34, 13, muted, false, true, fmt.Sprintf("%d–%d", p.offset+1, end))
 	}
 	y += 59
-	btn(24, y, 105, "Inspect", enable(ok, "inspect"), gold)
+	btn(24, y, 105, "Inspect", enable(ok, "inspect"), accent)
 	btn(138, y, 112, "Edit rule", enable(can, "edit"), 0)
 	btn(259, y, 106, toggle, enable(can, "toggle"), 0)
 	btn(374, y, 112, "Delete", enable(remove, "delete"), pink)
@@ -249,7 +252,7 @@ func (p *panel) drawEditor(c painter, btn drawButton, label drawLabel, add addHi
 	for i, field := range d.fields {
 		a := 0
 		if i == d.index {
-			a = gold
+			a = accent
 		}
 		width := (w - 92 - 4*8) / 5
 		btn(x+(i%5)*(width+8), y+42*(i/5), width, field.label, "field"+number(i), a)
@@ -276,7 +279,7 @@ func (p *panel) drawEditor(c painter, btn drawButton, label drawLabel, add addHi
 		if len([]rune(v)) > limit {
 			v = "…" + string([]rune(v)[len([]rune(v))-limit:])
 		}
-		label(x+12, y, w-126, 40, 15, gold, true, v)
+		label(x+12, y, w-126, 40, 15, accent, true, v)
 		add(x, y, w-92, 40, "editText", "")
 		label(x, y+42, w-92, 24, 13, muted, false, "Type to replace    ·    Click to append    ·    Ctrl+V to paste    ·    Backspace to erase")
 	}
@@ -286,5 +289,5 @@ func (p *panel) drawEditor(c painter, btn drawButton, label drawLabel, add addHi
 	}
 	label(x, max(y+76, h-113), w-92, 23, 14, col, false, note)
 	label(x, h-64, w-308, 35, 13, muted, false, "One property per save. Windows will ask for confirmation.")
-	btn(w-222, h-64, 176, "Review change", "saveEdit", gold)
+	btn(w-222, h-64, 176, "Review change", "saveEdit", accent)
 }

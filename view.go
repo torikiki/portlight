@@ -11,8 +11,6 @@ import (
 	"unicode"
 )
 
-var tabs = []string{"Apps", "Connections", "New apps", "History", "Sockets", "Rules"}
-
 type entry struct {
 	groupID                                 string
 	fw                                      *item

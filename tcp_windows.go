@@ -207,3 +207,36 @@ func (w *window) pollMeter() {
 	default:
 	}
 }
+
+// TcpConnectionEstatsSynOpts is read-only. ActiveOpen records who initiated
+// the TCP handshake, independent of the current upload/download rates.
+func tcpDirection(e endpoint) int {
+	if e.State == "Connecting" {
+		return outbound
+	}
+	if e.State == "Syn received" {
+		return inbound
+	}
+	row, six, ok := statsRow(e)
+	if !ok {
+		return 3
+	}
+	i := 0
+	if six {
+		i = 1
+	}
+	get := readStats[i]
+	if get.Find() != nil {
+		return 3
+	}
+	var ros struct {
+		ActiveOpen       byte
+		MssRcvd, MssSent uint32
+	}
+	ros.ActiveOpen = 255
+	rc, _, _ := get.Call(uintptr(unsafe.Pointer(&row[0])), 0, 0, 0, 0, uintptr(unsafe.Pointer(&ros)), 0, unsafe.Sizeof(ros), 0, 0, 0)
+	if rc != 0 || ros.ActiveOpen > 1 {
+		return 3
+	}
+	return int(ros.ActiveOpen) + 1
+}

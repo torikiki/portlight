@@ -227,7 +227,7 @@ func notify(w uintptr, op uintptr, title, body string) bool {
 		if d.Icon == 0 {
 			d.Icon, _, _ = user.NewProc("LoadIconW").Call(0, 32512)
 		}
-		tip := "Portlight  |  Click to open, right-click to quit"
+		tip := "Portlight  |  Click to open, right-click for network controls"
 		if len(os.Args) > 1 && os.Args[1] == "--ask" {
 			tip = "Portlight Ask  |  Click to review, right-click to stop"
 		}
@@ -269,6 +269,9 @@ type msg struct {
 }
 
 func start(args []string) {
+	if len(args) == 3 && args[1] == "--lockdown" {
+		os.Exit(lockHelper(args[2]))
+	}
 	if len(args) == 3 && args[1] == "--manage" {
 		os.Exit(manageHelper(args[2]))
 	}

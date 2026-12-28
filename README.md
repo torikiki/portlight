@@ -2,16 +2,30 @@
 
 A portable network monitor and Windows Firewall manager for **Windows 10 and 11 x64**. See which programs have open TCP connections, inspect their remote endpoints and review firewall rules in one native window.
 
-**2.4 beta** · [User guide](docs/START-HERE.txt) · [Build and test notes](BUILD.txt) · [Licence](LICENSE)
+**2.6 beta** · [User guide](docs/START-HERE.txt) · [Build and test notes](BUILD.txt) · [Licence](LICENSE)
+
+![Portlight dashboard with adapter speeds, connection direction and top apps](docs/dashboard.png)
+
+## Direction and network lockdown
+
+Select **Incoming**, **Outgoing** or **Unknown** on the dashboard or in Connections. Each TCP session is classified by its initiator when Windows exposes the handshake. Search and direction apply before grouping.
+
+On **Dashboard**, **Connections** or the tray menu, choose **Block all incoming** or **Block all outgoing**. Both shortcuts open **Lockdown** with **Internet + LAN** and **5 min** selected, even after a previous persistent block. They cover the entire PC regardless of search or direction filters. Review the settings before you confirm. To block both ways, select **Both directions**.
+
+Incoming covers connections initiated by other devices. Replies to requests from this PC can still arrive. Outgoing covers connections initiated by this PC. Choose **Internet only** to keep most local devices reachable. Internet only uses address ranges, so private proxies or VPNs can relay traffic and public LAN addresses may be blocked.
+
+Timed blocks last 5, 15, 30 or 60 minutes and end on Quit. Persistent Windows Firewall rules survive restart. Use **Restore connectivity** to end lockdown without resetting existing policy. Apply only at the local PC. Read [recovery instructions](docs/START-HERE.txt) before testing. Live enforcement and recovery still require Windows validation.
+
+![Portlight lockdown options](docs/lockdown.png)
 
 ![Portlight Connections showing eight TCP sessions grouped on one row and a second group expanded into three individual sessions](docs/connections.png)
 
-*The preview uses simulated traffic and the application's layout code.*
+*The previews use simulated traffic and the application's layout code.*
 
 ## Explore your connections
 
 1. Open **Apps** and select a program. Choose **Connections** to see its remote addresses.
-2. Click a numbered arrow to expand a group. Portlight groups sessions by executable path, remote IP and port. When the path is unavailable, the process ID keeps different owners separate.
+2. Click a numbered arrow to expand a group. Portlight groups sessions by direction, executable path, remote IP and port. When the path is unavailable, the process ID keeps different owners separate.
 3. Select **Individual** for a flat list. Portlight remembers the view. Press `/` to search, `Enter` to inspect a selected row and `Esc` to clear the search.
 4. Choose **Enable rates** to measure TCP uploads and downloads. An asterisk marks a partial sum. A dash means no reading. An open connection can be idle.
 

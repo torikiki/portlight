@@ -1,24 +1,101 @@
-PORTLIGHT    /    NATIVE WINDOWS x64    /    2.4 BETA
+PORTLIGHT    /    NATIVE WINDOWS x64    /    2.6 BETA
 
 FIRST RUN
 Choose Quit in the previous version before opening this one. Closing the
 main window only hides it. Existing Portlight firewall rules carry over.
 For a portable build, extract the ZIP and open Portlight.exe normally. No installation, browser,
 WebView, web server, service or custom driver is required. The executable
-is unsigned. Keep Windows security protections enabled. Source and build instructions are available at
-https://github.com/torikiki/portlight. The portable build includes a
+is unsigned. Keep Windows security protections enabled. See BUILD.txt in
+the matching source archive to rebuild this version. The portable build includes a
 SHA256SUMS.txt file for checking the executable's integrity.
 
 Start with monitoring. The list refreshes automatically. Click an app to
 inspect its path, then choose Connections for individual IP addresses.
 Press / to search, Enter to finish a search, and Esc to clear it. Closing
-the monitor sends it to the tray. Click the gold P to reopen it. Quit
-exits the monitor and ends any active temporary Ask session.
+the monitor sends it to the tray. Click the teal P to reopen it. Quit
+exits the monitor and ends temporary Ask sessions and timed lockdowns.
+Persistent blocks survive restart.
+
+BLOCK ALL INCOMING OR OUTGOING    /    NEW IN 2.6
+
+On Dashboard or Connections, use the Network lockdown bar at the top.
+The same two shortcuts are available by right-clicking the tray icon.
+
+  Block all incoming    Other devices cannot initiate connections to this
+                        PC. Replies to your requests can still arrive.
+  Block all outgoing    This PC cannot initiate connections to other
+                        devices, including websites and local servers.
+
+Each shortcut opens Lockdown with Internet + LAN and 5 min selected.
+Check the settings, choose Review and confirm only at the local PC.
+The block covers every app and user regardless of your search or filters.
+Restore connectivity ends the block. See Network lockdown below for details.
+
+DASHBOARD AND DIRECTION    /    NEW IN 2.5
+
+The dashboard shows adapter rates, TCP sessions, apps ranked by session
+count and Windows Firewall status. Select Incoming, Outgoing or Unknown
+to open those sessions. On narrow windows the sidebar becomes a tab row.
+The chart uses the latest 60 samples, normally about two minutes.
+
+Connections filters before grouping or disconnecting. Counts reflect your
+search. Incoming means the other device started the TCP connection. Outgoing
+means your PC initiated it. Replies can transfer data in either direction.
+Portlight reads the TCP handshake through Windows IP Helper without enabling
+rate counters. Closing sessions, loopback and unsupported reads can appear
+as Unknown. The monitor samples TCP. It cannot show every packet or UDP flow.
+
+NETWORK LOCKDOWN    /    NEW IN 2.5
+
+Use at the local PC only. This affects all accounts, services and apps.
+Remote access, trading, VPNs, downloads, calls and local devices can stop.
+No network restriction starts when you open the dashboard or select a view.
+
+1. Open Lockdown directly or use a shortcut. Select Incoming, Outgoing
+   or Both directions. End Ask mode first.
+2. Internet only targets public address ranges. Private IPv4, shared
+   100.64.0.0/10 space, IPv6 ULA, link-local and multicast are excluded.
+   Publicly addressed LAN devices may be blocked. Private proxies or VPNs
+   can relay traffic. Internet + LAN covers local devices. Local loopback is
+   outside the intended scope. This controls network connections, not
+   physical adapters. An existing session can remain visible.
+3. Choose 5, 15, 30 or 60 minutes, or Until manually disabled. Check
+   the selected direction and network scope. Choose Review, approve
+   the administrator request under the same Windows account
+   and read the final confirmation. No timer starts until activation.
+4. A red banner and tray lock indicate a block or a rule that needs review.
+   Pause only freezes monitoring. Closing to tray keeps the timer running.
+   Use Restore connectivity to end a timed session early. Quit ends timed
+   blocks. They use dynamic Windows Filtering Platform filters and are
+   separate from the Windows Firewall rule inventory.
+5. Until manually disabled adds dedicated Windows Firewall block rules for
+   all profiles. They survive restart. Use Restore connectivity and approve
+   removal to delete only these lockdown rules. Other restrictions stay
+   in force. Reopen disconnected apps if needed. If policy is managed or
+   a firewall profile is off, persistent activation may be unavailable.
+
+RECOVERY AT THE LOCAL PC
+
+For a timed block, quit Portlight or end the Portlight processes in Task
+Manager. For a persistent block, reopen Portlight and use Lockdown >
+Restore connectivity. If necessary, open wf.msc and inspect Inbound Rules
+and Outbound Rules. Remove only the specific rules with matching names
+and descriptions below. Do not reset the firewall.
+
+  Portlight - Network lockdown - Incoming
+  Portlight - Network lockdown - Outgoing
+
+  Portlight network lockdown v1 / Internet only
+  Portlight network lockdown v1 / Everything
+
+A policy backup taken during a persistent block includes these rules.
+Importing that backup can reactivate them. An altered or duplicate rule
+can require manual review. Do not remove unrelated rules.
 
 GROUPED CONNECTIONS    /    NEW IN 2.4
 
 Open Connections. Grouped is the default. Each numbered arrow represents
-TCP sessions with the same executable path, remote IP and remote port.
+TCP sessions with the same direction, executable path, remote IP and remote port.
 When the program path is unavailable, the sessions must share a process
 ID (PID). A single connection appears on its own. Both inbound and
 outbound TCP sessions are included.
@@ -85,7 +162,7 @@ Apps > Firewall rules searches by executable name. Inspect the full path
 to distinguish copies. The Apps badge still summarizes Portlight blocks.
 
 INSPECT AND CHANGE
-  Select a rule and choose Inspect for details. Gold ! is a warning based
+  Select a rule and choose Inspect for details. Amber ! is a warning based
   on the program, name, group, service or package. It can miss system rules
   and can flag third-party apps. Check every rule before changing it.
 
@@ -115,7 +192,7 @@ BACKUP AND RESTORE
   Restore policy can replace the existing firewall rules AND profile
   settings. This can interrupt network access or open services. Only
   restore trusted backups on the local PC when disruption is safe.
-  Stop Ask mode first. Review the file and recovery path before confirming.
+  Stop Ask mode and lockdown first. Review the file and recovery path before confirming.
   The destination folder must be writable. Portlight first exports the
   current policy to Before-restore-<date>-<time>.wfw in the same folder.
   If that export fails, import is cancelled. To recover, select the saved
@@ -124,10 +201,8 @@ BACKUP AND RESTORE
 
 MONITORING FEATURES
 
-The gold download card and ivory upload card show adapter speeds. Each
-sparkline scales independently over the last 60 samples. Short windows
-hide the cards to leave more room for rows. Enlarge the window to restore
-the overview. None of the new monitoring options requires Ask mode.
+Dashboard shows adapter speeds with blue for download and teal for upload.
+Both lines share a scale. Monitoring works without Ask mode.
 
 APPS
   Signature checks use Windows to verify embedded Authenticode signatures
@@ -278,3 +353,5 @@ Microsoft references
 https://learn.microsoft.com/windows/win32/fwp/best-practices
 https://learn.microsoft.com/windows/win32/fwp/ale-re-authorization
 https://learn.microsoft.com/windows/win32/api/fwpmu/nf-fwpmu-fwpmneteventsubscribe1
+https://learn.microsoft.com/windows/win32/api/tcpestats/ns-tcpestats-tcp_estats_syn_opts_ros_v0
+https://learn.microsoft.com/windows/win32/api/fwpmu/nf-fwpmu-fwpmengineopen0

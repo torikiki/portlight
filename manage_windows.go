@@ -25,6 +25,9 @@ func readFull(o *object) firewallRule {
 	if strings.HasPrefix(r.Name, "Portlight - ") {
 		_, r.Managed = readRule(o)
 	}
+	if ownedLock(r) {
+		r.Managed = true
+	}
 	return r
 }
 func namedCount(rules *object, name string) (int, error) {

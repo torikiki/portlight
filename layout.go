@@ -7,17 +7,17 @@ import (
 )
 
 const (
-	bg         = 0x080a13
-	panelBG    = 0x10131f
-	lineBG     = 0x242837
+	bg         = 0x081223
+	panelBG    = 0x101e34
+	lineBG     = 0x223650
 	text       = 0xf5f5fb
-	muted      = 0xabb0c2
-	gold       = 0xffc33c
+	muted      = 0xa2b7d1
+	accent     = teal
 	white      = 0xf3f3ff
 	pink       = 0xffa5a8
 	amber      = 0xffcd6b
-	selectedBG = 0x30291f
-	live       = 0x71d9b4
+	selectedBG = 0x123947
+	live       = 0x40dbb9
 )
 
 type point struct{ x, y int }
@@ -33,6 +33,11 @@ type hit struct {
 	action, id string
 }
 type panel struct {
+	direction                            int
+	counts                               [4]int
+	plan                                 lockPlan
+	locked                               lockState
+	waiting                              bool
 	individual                           bool
 	expanded                             map[string]bool
 	connectionCount                      int
@@ -65,9 +70,9 @@ func (p *panel) chosen() (entry, bool) {
 	}
 	return entry{}, false
 }
-func (p *panel) draw(c painter) {
+func (p *panel) content(c painter, side bool) {
 	w, h := p.width, p.height
-	p.hits = p.hits[:0]
+
 	s := p.snap
 	compact := h < 650
 	add := func(x, y, width, height int, act, id string) {
@@ -84,43 +89,39 @@ func (p *panel) draw(c painter) {
 				action = ""
 			}
 		}
-		col, ink := 0x1c2030, text
+		col, ink := 0x1b304d, text
 		switch tone {
-		case gold:
-			col, ink = gold, bg
+		case accent:
+			col, ink = accent, bg
 		case pink:
-			col, ink = 0x33212c, pink
+			col, ink = 0x402438, pink
 		case amber:
 			col, ink = 0x362b1c, amber
 		case white:
 			col, ink = white, bg
 		}
 		if action == "" {
-			col, ink = 0x141723, 0x80869b
+			col, ink = 0x121e32, 0x80869b
 		} else {
 			add(x, y, width, 34, action, "")
 			if p.hover == action {
 				col, ink = white, bg
 				if tone == white {
-					col = gold
+					col = accent
 				}
 			}
 		}
-		pill(x, y, width, 34, col)
+		c.round(x, y, width, 34, 9, col, col)
 		c.label(x+2, y, width-4, 34, 14, ink, true, true, title)
 	}
 	c.fill(0, 0, w+2, h+2, bg)
-	c.round(24, 16, 38, 38, 14, 0xffd961, 0xffac18)
-	pill(32, 23, 22, 22, bg)
-	pill(36, 27, 14, 14, gold)
-	pill(40, 31, 6, 6, bg)
-	pill(32, 33, 4, 15, bg)
-	label(75, 0, 140, 68, 28, gold, true, "Portlight")
+	y := 196
 	if p.ask {
+		brand(c, 24, 16)
 		label(228, 0, w-500, 68, 15, amber, true, "ASK MODE     /     Current Windows account")
 		btn(w-258, 18, 100, "Help", "help", 0)
 		btn(w-146, 18, 122, "Stop   Esc", "quit", pink)
-		c.round(24, 74, w-48, 108, 22, 0xffd259, 0xffb120)
+		c.round(24, 74, w-48, 108, 22, teal, blue)
 		label(46, 83, w-270, 40, 23, bg, true, countNoun(p.pending, "app", "apps")+" waiting for a decision")
 		label(46, 124, w-270, 23, 15, bg, false, "Attempts are blocked first. Select an app to allow a retry or keep it blocked.")
 		label(46, 147, w-270, 23, 14, bg, true, "Session decisions expire together. Other firewall rules still apply.")
@@ -128,97 +129,40 @@ func (p *panel) draw(c painter) {
 		label(w-180, 92, 145, 28, 12, bg, true, "AUTO-STOP IN")
 		label(w-180, 115, 145, 48, 32, bg, true, fmt.Sprintf("%02d:%02d", sec/60, sec%60))
 	} else {
-		status, color := "Live", live
-		if p.paused {
-			status, color = "Paused", amber
+		y = p.header(c, side, btn, label, add)
+		if p.tab == dashboard {
+			p.overview(c, y, btn, label, add)
+			return
 		}
-		pill(222, 31, 8, 8, color)
-		label(238, 0, 80, 69, 14, color, true, status)
-		alarm := "Alerts on"
-		if !s.Notify {
-			alarm = "Alerts off"
+		if p.tab == lockdown {
+			p.lockPage(c, y, btn, label, add)
+			return
 		}
-		btn(w-572, 18, 100, alarm, "alerts", 0)
-		t := "Pause"
-		if p.paused {
-			t = "Resume"
-		}
-		btn(w-464, 18, 92, t, "pause", 0)
-		btn(w-364, 18, 70, "Help", "help", 0)
-		btn(w-286, 18, 70, "Quit", "quit", 0)
-		ask, act := "Start Ask mode", "ask"
-		if p.asking {
-			ask, act = "Ask window open", ""
-		}
-		btn(w-202, 18, 178, ask, act, gold)
-	}
-	y := 196
-	if !p.ask {
-		if h >= 570 && p.tab != 5 {
-			height := 120
-			if compact {
-				height = 82
+		if p.tab == 1 {
+			// Leave room for a full TCP row below the lockdown strip.
+			if h < 498 {
+				y -= 4
 			}
-			cw := (w - 76) * 35 / 100
-			for i := 0; i < 2; i++ {
-				trafficCard(c, s, 24+i*(cw+14), 74, cw, height, i == 0)
-			}
-			x := 24 + (cw+14)*2
-			c.round(x, 74, w-x-24, height, 20, 0x1c2030, 0x131723)
-			addresses, active := map[string]bool{}, map[string]bool{}
-			for _, e := range s.Live {
-				if e.Remote != "" && e.Scope != "Loopback" {
-					addresses[e.Remote] = true
-					active[appGroupKey(e)] = true
+			x := 24
+			for i, name := range directionNames {
+				tone := 0
+				if p.direction == i {
+					tone = accent
 				}
+				width := []int{94, 136, 136, 136}[i]
+				btn(x, y, width, name+"   "+number(p.counts[i]), "dir"+number(i), tone)
+				x += width + 8
 			}
-			shift := (w - x - 24) / 2
-			top := 86
-			if compact {
-				top = 78
+			btn(w-191, y, 167, "+  Block a program", "choose", 0)
+			y += 46
+			if h < 498 {
+				y -= 6
 			}
-			for j, item := range []struct {
-				name string
-				n    int
-			}{{"Active apps", len(active)}, {"Remote IPs", len(addresses)}} {
-				a := x + 19 + j*shift
-				label(a, top, shift-20, 21, 13, muted, true, item.name)
-				label(a, top+21, shift-20, height/3, 25, white, true, number(item.n))
-			}
-			status, clr := "Checking firewall", muted
-			if s.Policy.Warning != "" {
-				status, clr = "Review firewall status", amber
-			} else if s.Policy.Checked != 0 {
-				status, clr = "Windows Firewall on", live
-			}
-			y = 74 + height
-			if !compact {
-				c.fill(x+19, y-40, w-x-62, 1, 0x2a2e3e)
-			}
-			pill(x+20, y-22, 8, 8, clr)
-			label(x+36, y-35, w-x-68, 33, 13, clr, true, status)
-			y += 14
-		} else {
-			y = 74
+		} else if p.tab != 5 {
+			btn(w-191, y, 167, "+  Block a program", "choose", 0)
+			label(26, y, w-258, 34, 14, muted, false, "Select an application or search by name, address or process ID.")
+			y += 46
 		}
-		tx := 24
-		for i, name := range tabs {
-			tw := []int{74, 124, 105, 82, 87, 72}[i]
-			act := "tab" + number(i)
-			cc := muted
-			if i == p.tab {
-				cc = bg
-				pill(tx, y, tw, 34, gold)
-			} else if p.hover == act {
-				cc = text
-				pill(tx, y, tw, 34, lineBG)
-			}
-			c.label(tx, y, tw, 34, 15, cc, true, true, name)
-			add(tx, y, tw, 34, act, "")
-			tx += tw + 3
-		}
-		btn(w-200, y, 176, "+  Block a program", "choose", 0)
-		y += 46
 	}
 	if p.tab == 5 && !p.ask {
 		p.drawRules(c, btn, label, add, y)
@@ -229,12 +173,12 @@ func (p *panel) draw(c painter) {
 	if connections {
 		sw = min(sw, w-626)
 	}
-	pill(24, y, sw, 34, 0x191d2b)
+	pill(24, y, sw, 34, 0x142641)
 	add(24, y, sw-35, 34, "search", "")
 	q, ink := p.query, text
 	if p.searching {
 		q += "|"
-		ink = gold
+		ink = accent
 	} else if q == "" {
 		q = "Search apps, networks, IPs     /"
 		if p.ask {
@@ -311,13 +255,13 @@ func (p *panel) draw(c painter) {
 		e := p.rows[i]
 		if e.id == p.selected {
 			c.round(29, y, w-58, rh-1, 12, selectedBG, selectedBG)
-			pill(30, y+9, 4, rh-19, gold)
+			pill(30, y+9, 4, rh-19, accent)
 		} else if p.hover == "row"+e.id {
-			c.round(29, y, w-58, rh-1, 12, 0x1a2030, 0x1a2030)
+			c.round(29, y, w-58, rh-1, 12, 0x162c48, 0x162c48)
 		} else if e.child() {
-			c.fill(30, y, w-60, rh-1, 0x151a29)
+			c.fill(30, y, w-60, rh-1, 0x0d182d)
 		} else if i != p.offset {
-			c.fill(42, y, w-84, 1, 0x1e2231)
+			c.fill(42, y, w-84, 1, 0x1b2c45)
 		}
 		indent := 0
 		if connections {
@@ -369,9 +313,9 @@ func (p *panel) draw(c painter) {
 			if e.app != "" {
 				initial = strings.ToUpper(string([]rune(e.app)[0]))
 			}
-			avatar, letter := 0x23283b, white
+			avatar, letter := 0x203857, white
 			if e.id == p.selected {
-				avatar, letter = gold, bg
+				avatar, letter = accent, bg
 			}
 			x := 42
 			indent = 40
@@ -418,7 +362,7 @@ func (p *panel) draw(c painter) {
 				}
 			}
 			cell(2, 0, down, "", white, false)
-			cell(3, 0, up, "", gold, true)
+			cell(3, 0, up, "", accent, true)
 			cell(4, 0, s.first(e, 0), "", muted, false)
 			cell(5, 0, e.tail, "", lastInk, false)
 		} else {
@@ -458,6 +402,9 @@ func (p *panel) draw(c painter) {
 			}
 			if connections && state == "Established" {
 				stateInk = live
+			}
+			if connections {
+				scope = directionNames[r.direction()]
 			}
 			cell(3, 0, state, scope, stateInk, false)
 			if connections && s.Meter {
@@ -532,9 +479,9 @@ func (p *panel) draw(c painter) {
 		}
 		return ""
 	}
-	btn(24, y, 100, "Inspect", enabled(true, "inspect"), gold)
+	btn(24, y, 100, "Inspect", enabled(true, "inspect"), accent)
 	if p.ask {
-		btn(134, y, 165, "Allow for session", enabled(validID(sel.path) && sel.tail != "Allowed", "allow"), gold)
+		btn(134, y, 165, "Allow for session", enabled(validID(sel.path) && sel.tail != "Allowed", "allow"), accent)
 		btn(309, y, 158, "Keep blocked", enabled(sel.tail != "Blocked", "deny"), pink)
 		label(488, y, w-520, 34, 14, muted, false, "Decisions cover the whole app, all destinations.")
 	} else {
@@ -676,59 +623,4 @@ func (p *panel) details(e entry) string {
 		}
 	}
 	return strings.Join(parts, "    /    ")
-}
-func trafficCard(c painter, s snapshot, x, y, w, h int, download bool) {
-	a, b, caption, ink := 0xfafaff, 0xdedff1, "Upload", 0x181929
-	if download {
-		a, b, caption, ink = 0xffd65a, 0xffac15, "Download", 0x1d180d
-	}
-	c.round(x, y+4, w, h, 22, 0x100f19, 0x070810)
-	c.round(x, y, w, h, 22, a, b)
-	cy := y + h/2
-	dy := 1
-	if !download {
-		dy = -1
-	}
-	cx := x + 34
-	c.round(cx-15, cy-15, 30, 30, 15, bg, bg)
-	c.line([]point{{cx, cy - 7*dy}, {cx, cy + 7*dy}}, a, 2)
-	c.line([]point{{cx - 6, cy + dy}, {cx, cy + 7*dy}, {cx + 6, cy + dy}}, a, 2)
-	var peak int64 = 1024
-	var v int64
-	val := func(r rate) int64 {
-		if download {
-			return r.Down
-		}
-		return r.Up
-	}
-	for _, r := range s.Graph {
-		v = val(r)
-		peak = max(peak, v)
-	}
-	c.label(x+60, cy-30, w-74, 23, 14, ink, true, false, caption)
-	size := 26
-	if w < 360 {
-		size = 22
-	}
-	if len(rateText(v)) >= 12 {
-		size -= 3
-	}
-	c.label(x+60, cy-9, w-72, 39, size, ink, true, false, rateText(v))
-	left := x + 232
-	if w < 360 {
-		left = x + 199
-	}
-	if w < 305 {
-		return
-	}
-	right := x + w - 21
-	var pts []point
-	for i, r := range s.Graph {
-		pts = append(pts, point{left + (60-len(s.Graph)+i)*(right-left)/59, cy + h/4 - int(float64(val(r))*float64(h/2)/float64(peak))})
-	}
-	c.line(pts, ink, 2)
-	if len(pts) > 0 {
-		pt := pts[len(pts)-1]
-		c.round(pt.x-4, pt.y-4, 8, 8, 4, ink, ink)
-	}
 }

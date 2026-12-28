@@ -141,6 +141,9 @@ func (windowsHost) collect() ([]endpoint, map[uint64]traffic, string) {
 						e.App = "System"
 					}
 				}
+				if e.Remote != "" {
+					e.Direction = tcpDirection(e)
+				}
 				out = append(out, e)
 			}
 		}

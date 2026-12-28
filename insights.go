@@ -109,7 +109,7 @@ func appGroupKey(e endpoint) string {
 	}
 	return "pid-" + number(int(e.PID))
 }
-func socketKey(e endpoint) endpoint { e.State = ""; return e }
+func socketKey(e endpoint) endpoint { e.State = ""; e.Direction = 0; return e }
 func (m *monitor) remember(rows []endpoint) {
 	if m.firstSeen == nil {
 		m.firstSeen = map[string]int64{}

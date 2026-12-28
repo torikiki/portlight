@@ -11,9 +11,15 @@ import (
 // Group only the individual connections that match the search. A group never
 // contains a hidden, filtered-out connection. Its label is not a socket ID.
 func connectionKey(e endpoint) string {
-	return "group|" + appGroupKey(e) + "|" + e.Proto + "|" + pair(e)
+	return "group|" + appGroupKey(e) + "|" + e.Proto + "|" + pair(e) + "|" + number(e.direction())
 }
 
+func (e endpoint) direction() int {
+	if e.Direction == 1 || e.Direction == 2 {
+		return e.Direction
+	}
+	return 3
+}
 func (e entry) group() bool { return e.groupID != "" && len(e.rows) > 1 }
 func (e entry) child() bool { return e.groupID != "" && len(e.rows) == 1 }
 
@@ -21,6 +27,16 @@ func (e entry) child() bool { return e.groupID != "" && len(e.rows) == 1 }
 // on an individual socket must never become a selection on a whole group.
 func (p *panel) connections() {
 	items := makeRows(p.snap, 1, p.query)
+	p.counts = [4]int{len(items)}
+	filtered := items[:0]
+	for _, v := range items {
+		d := v.rows[0].direction()
+		p.counts[d]++
+		if p.direction == 0 || d == p.direction {
+			filtered = append(filtered, v)
+		}
+	}
+	items = filtered
 	p.connectionCount = len(items)
 	if p.individual {
 		p.rows = items
@@ -52,7 +68,7 @@ func (p *panel) connections() {
 	})
 	// Preserve disclosure during refresh and filtering. Retire obsolete keys
 	// after an unfiltered refresh so a long monitoring session stays bounded.
-	if p.query == "" {
+	if p.query == "" && p.direction == 0 {
 		for k := range p.expanded {
 			if _, ok := index[k]; !ok {
 				delete(p.expanded, k)

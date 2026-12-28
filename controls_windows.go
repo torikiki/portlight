@@ -37,7 +37,7 @@ func (w *window) policyAction(act string, q editRequest) {
 	if w.busy || w.ask {
 		return
 	}
-	if act == "restore" && (w.asking || w.dialog("Restore an entire Windows firewall policy? This replaces rules and profile settings. A current policy backup will be created before import. You will review the selected file again before any change.", 0x134) != 6) {
+	if act == "restore" && (w.asking || w.hasLock() || w.dialog("Restore an entire Windows firewall policy? This replaces rules and profile settings. A current policy backup will be created before import. You will review the selected file again before any change.", 0x134) != 6) {
 		return
 	}
 	w.busy = true

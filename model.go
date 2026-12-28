@@ -12,6 +12,7 @@ import (
 )
 
 type endpoint struct {
+	Direction                                     int
 	App, Path, Proto, State, Local, Remote, Scope string
 	PID                                           uint32
 	Port, Peer                                    uint16
@@ -93,8 +94,7 @@ func (m *monitor) update(now time.Time, rows []endpoint, counts map[uint64]traff
 		if e.Remote == "" || e.Scope == "Loopback" {
 			continue
 		}
-		key := e
-		key.State = ""
+		key := socketKey(e)
 		if !m.previous[key] && !seen[key] {
 			event := record{e, m.Now}
 			m.Events = append(m.Events, event)

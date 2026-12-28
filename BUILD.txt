@@ -1,4 +1,4 @@
-Portlight 2.4 native beta  |  x64 Windows 10 and 11
+Portlight 2.6 native beta  |  x64 Windows 10 and 11
 
 The Windows executable uses Go 1.26.6 and the standard library only.
 The included COFF resource contains the icon and the asInvoker manifest.
@@ -15,6 +15,9 @@ To cross-compile from Linux
     GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags="-s -w -H=windowsgui" -o Portlight.exe .
 
 Components
+  dashboard.go           navigation, dashboard and lockdown controls
+  lockdown.go            direction choices, scope, ownership and rollback
+  lockdown_windows.go    timed WFP filters, persistent rules, tray menu
   desktop_windows.go     process entry, UAC, picker, tray and rule helper
   native_windows.go      Win32 message loop and user actions
   paint_windows.go       GDI renderer and DPI scaling
@@ -54,7 +57,7 @@ with the listed toolchain. Additional optional checks on Linux
     PORTLIGHT_PREVIEW=/tmp go test -count=1 -buildvcs=false -run TestDesign
     PORTLIGHT_PREVIEW=/tmp go test -count=1 -buildvcs=false -run TestConnectionLayout
 
-Both previews render synthetic data through the production layout as SVG.
+The previews render synthetic data through the production layout as SVG.
 Native text rendering, font metrics and ellipses can differ.
 
 Data
@@ -112,3 +115,21 @@ Connections validation on Windows
      confirming. Check that its replacement is excluded and the result
      reports the skipped member. Repeat with a search limited to one PID.
      Verify that unrelated sessions remain and firewall rules are unchanged.
+
+2.6 dashboard previews
+    PORTLIGHT_PREVIEW=/tmp go test -buildvcs=false -count=1 -run TestDashboardAndLockdown
+
+2.6 validation in a disposable Windows VM with local console access
+  1. Compare incoming and outgoing TCP handshakes with controlled IPv4 and
+     IPv6 clients and servers. Check counts after searching and expanding.
+  2. Try each shortcut on Dashboard, Connections and the tray after
+     selecting a persistent block without applying it. Confirm the correct
+     direction, Internet + LAN and 5 min. Check no rule changes on opening,
+     cancelling UAC or declining the final dialog.
+  3. Check both network scopes and all three directions. Test public and
+     private targets, IPv4 and IPv6, TCP and UDP. Check return traffic.
+  4. Check timed expiry, early release, Quit, tray controls, sleep/resume
+     and forced helper exit. Confirm the WFP filters disappear.
+  5. Check persistent blocks after restart, restore from the banner and
+     tray, and compare the prior inventory. Confirm duplicate names and
+     changes to rule ownership require manual review.

@@ -8,7 +8,11 @@ group = pack('<HHH',0,1,len(sizes))
 for id,n in enumerate(sizes,1):
     icons[id] = {1033:(here/f'{n}.png').read_bytes()}
     group += pack('<BBBBHHIH',n%256,n%256,0,0,1,32,len(icons[id][1033]),id)
-tree = {3:icons,14:{1:{1033:group}},24:{1:{1033:(here/'app.manifest').read_bytes()}}}
+locked = pack('<HHH',0,1,3)
+for id,n in enumerate([16,32,48],len(sizes)+1):
+    icons[id] = {1033:(here/f'locked-{n}.png').read_bytes()}
+    locked += pack('<BBBBHHIH',n,n,0,0,1,32,len(icons[id][1033]),id)
+tree = {3:icons,14:{1:{1033:group},2:{1033:locked}},24:{1:{1033:(here/'app.manifest').read_bytes()}}}
 data = bytearray()
 relocs = bytearray()
 def directory(node):
