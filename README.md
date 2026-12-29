@@ -2,7 +2,7 @@
 
 A portable network monitor and Windows Firewall manager for **Windows 10 and 11 x64**. See which programs have open TCP connections, inspect their remote endpoints and review firewall rules in one native window.
 
-**2.6 beta** · [User guide](docs/START-HERE.txt) · [Build and test notes](BUILD.txt) · [Licence](LICENSE)
+**2.7 beta** · [User guide](docs/START-HERE.txt) · [Build and test notes](BUILD.txt) · [Licence](LICENSE)
 
 ![Portlight dashboard with adapter speeds, connection direction and top apps](docs/dashboard.png)
 

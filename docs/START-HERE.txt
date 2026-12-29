@@ -1,4 +1,4 @@
-PORTLIGHT    /    NATIVE WINDOWS x64    /    2.6 BETA
+PORTLIGHT    /    NATIVE WINDOWS x64    /    2.7 BETA
 
 FIRST RUN
 Choose Quit in the previous version before opening this one. Closing the
@@ -15,6 +15,14 @@ Press / to search, Enter to finish a search, and Esc to clear it. Closing
 the monitor sends it to the tray. Click the teal P to reopen it. Quit
 exits the monitor and ends temporary Ask sessions and timed lockdowns.
 Persistent blocks survive restart.
+
+SORTING AND APP BLOCKS    /    NEW IN 2.7
+Click a monitor column heading to sort, then click again to reverse.
+Each tab keeps its order during this session. Down / Up sorts by download,
+then upload. Expanded connections stay with their group.
+App blocked indicates an enabled Portlight outbound rule for the entire
+executable path. Disable or remove it in Firewall rules to restore the
+button. An IP or endpoint rule alone leaves Block app available.
 
 BLOCK ALL INCOMING OR OUTGOING    /    NEW IN 2.6
 

@@ -150,5 +150,8 @@ func (s *service) action(c change) error {
 			return err
 		}
 	}
+	if c.Action == "block" && c.IP == "" && c.TCP == 0 && s.Policy.appBlocked(c.Path) {
+		return fmt.Errorf("App already blocked. Review it in Firewall rules.")
+	}
 	return s.sys.apply(c)
 }

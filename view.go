@@ -12,6 +12,7 @@ import (
 )
 
 type entry struct {
+	at                                      int64
 	groupID                                 string
 	fw                                      *item
 	id, app, path, middle, detail, tail, ip string
@@ -81,7 +82,7 @@ func makeRows(s snapshot, tab int, search string) []entry {
 		} else {
 			k += fmt.Sprintf("|%d|%s|%s|%d|%s|%d", e.PID, e.Proto, e.Local, e.Port, pair(e), at)
 		}
-		row := entry{id: k, app: e.App, path: e.Path, middle: pair(e), detail: e.Proto + "   " + e.State, tail: e.Scope, ip: e.Remote, rows: []endpoint{e}, tcp: e.Peer}
+		row := entry{at: at, id: k, app: e.App, path: e.Path, middle: pair(e), detail: e.Proto + "   " + e.State, tail: e.Scope, ip: e.Remote, rows: []endpoint{e}, tcp: e.Peer}
 		if at > 0 {
 			row.tail = time.Unix(at, 0).Format("15:04:05")
 		}

@@ -169,7 +169,7 @@ func (p *panel) draw(c painter) {
 		}
 		c.round(23, p.height-62, 8, 8, 4, ink, ink)
 		c.label(39, p.height-72, dx-47, 28, 14, ink, true, false, t)
-		c.label(23, p.height-44, dx-30, 23, 12, muted, false, false, "Portlight   /   2.6 beta")
+		c.label(23, p.height-44, dx-30, 23, 12, muted, false, false, "Portlight   /   2.7 beta")
 	}
 	start := len(p.hits)
 	p.width -= dx

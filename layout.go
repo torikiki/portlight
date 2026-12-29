@@ -33,6 +33,7 @@ type hit struct {
 	action, id string
 }
 type panel struct {
+	columns                              [5]columnOrder
 	direction                            int
 	counts                               [4]int
 	plan                                 lockPlan
@@ -209,6 +210,9 @@ func (p *panel) content(c painter, side bool) {
 		btn(w-167, y, 143, rates, "meter", tone)
 		if p.tab == 0 && s.Meter {
 			order := []string{"Sort · Name", "Sort · Upload ↓", "Sort · Down ↓"}[p.order]
+			if p.columns[0].name != "" {
+				order = "Sort · Column"
+			}
 			btn(w-409, y, 136, order, "sort", 0)
 		}
 	}
@@ -238,7 +242,23 @@ func (p *panel) content(c painter, side bool) {
 	bottom := h - 137
 	c.round(24, y, w-48, bottom-y-4, 18, panelBG, panelBG)
 	for i, t := range headers {
-		label(cols[i], y, cols[i+1]-cols[i]-5, 34, 12, muted, true, t)
+		ink := muted
+		x, width := cols[i], cols[i+1]-cols[i]-5
+		if !p.ask && p.tab < len(p.columns) {
+			add(x-6, y, cols[i+1]-x, 34, "column", t)
+			if p.hover == "column"+t {
+				ink = white
+			}
+			if o := p.columns[p.tab]; o.name == t {
+				ink = accent
+				arrow := "↑"
+				if o.descending {
+					arrow = "↓"
+				}
+				label(x-13, y, 13, 34, 13, ink, true, arrow)
+			}
+		}
+		label(x, y, width, 34, 12, ink, true, t)
 	}
 	y += 34
 	rh := 52
@@ -486,7 +506,9 @@ func (p *panel) content(c painter, side bool) {
 		label(488, y, w-520, 34, 14, muted, false, "Decisions cover the whole app, all destinations.")
 	} else {
 		can := !p.busy && sel.path != ""
-		if !can && !p.busy && p.tab == 1 && ok && len(sel.rows) == 1 && requestFor("resolve", sel.rows[0]).valid() {
+		if ok && s.Policy.appBlocked(sel.path) {
+			btn(134, y, 140, "App blocked", "", pink)
+		} else if !can && !p.busy && p.tab == 1 && ok && len(sel.rows) == 1 && requestFor("resolve", sel.rows[0]).valid() {
 			btn(134, y, 140, "Find & block app", "resolve", pink)
 		} else {
 			btn(134, y, 140, "Block app", enabled(can, "block"), pink)

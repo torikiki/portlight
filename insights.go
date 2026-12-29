@@ -172,9 +172,9 @@ func (f facts) providers(e entry) string {
 	}
 	return strings.Join(parts, "  /  ")
 }
-func (f facts) first(e entry, tab int) string {
+func (f facts) firstTime(e entry, tab int) int64 {
 	if len(e.rows) == 0 || tab == 2 || tab == 3 {
-		return ""
+		return 0
 	}
 	at := f.Since[socketKey(e.rows[0])]
 	if tab == 1 {
@@ -187,6 +187,10 @@ func (f facts) first(e entry, tab int) string {
 	if tab == 0 {
 		at = f.First[e.id]
 	}
+	return at
+}
+func (f facts) first(e entry, tab int) string {
+	at := f.firstTime(e, tab)
 	if at == 0 {
 		return ""
 	}
