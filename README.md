@@ -2,7 +2,7 @@
 
 A portable network monitor and Windows Firewall manager for **Windows 10 and 11 x64**. See which programs have open TCP connections, inspect their remote endpoints and review firewall rules in one native window.
 
-**2.8.1 beta** · [User guide](docs/START-HERE.txt) · [Build and test notes](BUILD.txt) · [Licence](LICENSE)
+**2.8.2 beta** · [User guide](docs/START-HERE.txt) · [Build and test notes](BUILD.txt) · [Licence](LICENSE)
 
 ![Portlight dashboard with adapter speeds, connection direction and top apps](docs/dashboard.png)
 
@@ -33,7 +33,7 @@ Portlight samples TCP every two seconds, so short connections can go unseen. **S
 
 ## Run Portlight
 
-For a portable build, open [GitHub Actions](https://github.com/torikiki/portlight/actions/workflows/build.yml), select a successful run on `main` and download **Portlight-Windows-x64** under **Artifacts**. Sign in to GitHub if prompted. Extract the ZIP before launching. The **Code → Download ZIP** option gives you the source files for building locally.
+Download **Portlight-Windows-x64** from [Releases](https://github.com/torikiki/portlight/releases) and extract the ZIP before launching. Builds of the latest `main` are under **Artifacts** in [GitHub Actions](https://github.com/torikiki/portlight/actions/workflows/build.yml), which requires signing in to GitHub. The **Code → Download ZIP** option gives you the source files for building locally.
 
 Start `Portlight.exe` as a regular user. The app asks for administrator permission for specific actions. Closing the window hides it in the tray. Choose **Quit** to stop monitoring or before switching versions.
 

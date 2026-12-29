@@ -1,4 +1,4 @@
-Portlight 2.8.1 native beta  |  x64 Windows 10 and 11
+Portlight 2.8.2 native beta  |  x64 Windows 10 and 11
 
 The Windows executable uses Go 1.26.6 and the standard library only.
 The included COFF resource contains the icon and the asInvoker manifest.
