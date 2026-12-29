@@ -1,4 +1,4 @@
-PORTLIGHT    /    NATIVE WINDOWS x64    /    2.7 BETA
+PORTLIGHT    /    NATIVE WINDOWS x64    /    2.8.1 BETA
 
 FIRST RUN
 Choose Quit in the previous version before opening this one. Closing the
@@ -15,6 +15,11 @@ Press / to search, Enter to finish a search, and Esc to clear it. Closing
 the monitor sends it to the tray. Click the teal P to reopen it. Quit
 exits the monitor and ends temporary Ask sessions and timed lockdowns.
 Persistent blocks survive restart.
+
+COMPACT LAYOUT    /    NEW IN 2.8
+The dashboard groups the live totals in one row. Blue shows download
+rates and mint shows upload rates. Selected filters have a short underline.
+The monitor and firewall lists share the same spacing and text sizes.
 
 SORTING AND APP BLOCKS    /    NEW IN 2.7
 Click a monitor column heading to sort, then click again to reverse.

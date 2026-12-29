@@ -5,14 +5,6 @@ import (
 	"sort"
 )
 
-const (
-	blue   = 0x5caaff
-	purple = 0xad92ff
-	teal   = 0x39e6cb
-	coral  = 0xff727f
-	rail   = 0x0d192e
-)
-
 var headings = []string{"Apps", "Connections", "New apps", "History", "Sockets", "Firewall rules", "Dashboard", "Lockdown"}
 var navOrder = []int{6, 0, 1, 2, 3, 4, 5, 7}
 
@@ -35,10 +27,6 @@ func (s shifted) line(ps []point, col, width int) {
 	s.painter.line(pts, col, width)
 }
 
-func card(c painter, x, y, w, h int) {
-	c.round(x, y, w, h, 14, 0x243954, 0x182b44)
-	c.round(x+1, y+1, w-2, h-2, 13, 0x112039, 0x0e1a2e)
-}
 func glyph(c painter, x, y, k, col int) {
 	line := func(v ...int) {
 		var pts []point
@@ -109,12 +97,12 @@ func arcLine(c painter, x, y, r int, start, end float64, col, thick int) {
 	c.line(pts, col, thick)
 }
 func brand(c painter, x, y int) {
-	c.round(x, y, 36, 36, 12, 0x39efd0, 0x1e9edc)
+	c.round(x, y, 36, 36, 12, accent, download)
 	c.round(x+8, y+7, 20, 20, 10, bg, bg)
 	c.fill(x+8, y+16, 4, 13, bg)
-	c.round(x+12, y+11, 12, 12, 6, teal, teal)
+	c.round(x+12, y+11, 12, 12, 6, accent, accent)
 	c.round(x+15, y+14, 6, 6, 3, bg, bg)
-	c.label(x+46, y-1, 113, 36, 22, text, true, false, "Portlight")
+	c.label(x+46, y-1, 113, 36, 18, text, true, false, "Portlight")
 }
 func (p *panel) draw(c painter) {
 	p.hits = p.hits[:0]
@@ -127,49 +115,49 @@ func (p *panel) draw(c painter) {
 	c.fill(dx-1, 0, 1, p.height, lineBG)
 	brand(c, 19, 21)
 	compact := p.height < 627
-	y, step := 114, 46
+	y, step := 104, 42
 	if compact {
 		y, step = 75, 38
 	} else {
-		c.label(25, 82, 135, 22, 11, muted, true, false, "MONITOR")
+		c.label(25, 74, 135, 22, metaSize, muted, true, false, "MONITOR")
 	}
 	for i, k := range navOrder {
 		if i == 6 && !compact {
 			y += 15
 			c.fill(22, y-9, dx-44, 1, lineBG)
-			c.label(25, y, 125, 23, 11, muted, true, false, "SECURITY")
+			c.label(25, y, 125, 23, metaSize, muted, true, false, "SECURITY")
 			y += 31
 		}
 		a := "tab" + number(k)
-		col := 0xb7c9e2
+		col := secondary
 		if k == p.tab {
-			c.round(11, y, dx-22, step-4, 9, 0x124052, 0x123545)
-			col = teal
-			c.round(11, y+9, 3, step-22, 1, teal, teal)
+			c.round(11, y, dx-22, step-4, controlRadius, selectedBG, selectedBG)
+			col = accent
+			c.round(11, y+9, 3, step-22, 1, accent, accent)
 		} else if p.hover == a {
-			c.round(11, y, dx-22, step-4, 9, lineBG, lineBG)
+			c.round(11, y, dx-22, step-4, controlRadius, raised, raised)
 			col = text
 		}
 		if k == lockdown && p.hasLock() {
-			col = coral
+			col = danger
 		}
 		glyph(c, 25, y+(step-4)/2-9, k, col)
-		c.label(56, y, dx-68, step-4, 15, col, true, false, headings[k])
+		c.label(56, y, dx-68, step-4, bodySize, col, k == p.tab, false, headings[k])
 		p.hits = append(p.hits, hit{11, y, dx - 22, step - 4, a, ""})
 		y += step
 	}
 	if p.height-y > 102 {
 		c.fill(21, p.height-90, dx-42, 1, lineBG)
-		t, ink := "Monitoring", teal
+		t, ink := "Monitoring", accent
 		if p.paused {
-			t, ink = "View paused", amber
+			t, ink = "View paused", warning
 		}
 		if p.hasLock() {
-			t, ink = "Lockdown", coral
+			t, ink = "Lockdown", danger
 		}
 		c.round(23, p.height-62, 8, 8, 4, ink, ink)
-		c.label(39, p.height-72, dx-47, 28, 14, ink, true, false, t)
-		c.label(23, p.height-44, dx-30, 23, 12, muted, false, false, "Portlight   /   2.7 beta")
+		c.label(39, p.height-72, dx-47, 28, bodySize, ink, true, false, t)
+		c.label(23, p.height-44, dx-30, 23, metaSize, muted, false, false, "Portlight   /   2.8.1 beta")
 	}
 	start := len(p.hits)
 	p.width -= dx
@@ -182,9 +170,9 @@ func (p *panel) draw(c painter) {
 func (p *panel) hasLock() bool { return p.locked.Mode != 0 || p.locked.Problem }
 func (p *panel) header(c painter, side bool, btn drawButton, label drawLabel, add addHit) int {
 	w := p.width
-	label(24, 11, 242, 40, 26, text, true, headings[p.tab])
+	label(24, 10, 242, 32, titleSize, text, true, headings[p.tab])
 	subtitle := []string{"Programs using the network", "Live TCP sessions", "First seen during this session", "Recent TCP activity", "TCP listeners and local UDP ports", "Windows Firewall policy", "Network activity across all adapters", "Network controls for this PC"}[p.tab]
-	label(25, 49, w-602, 22, 14, muted, false, subtitle)
+	label(24, 39, w-540, 22, bodySize, muted, false, subtitle)
 	alarm := "Alerts on"
 	if !p.snap.Notify {
 		alarm = "Alerts off"
@@ -193,10 +181,10 @@ func (p *panel) header(c painter, side bool, btn drawButton, label drawLabel, ad
 	if p.paused {
 		pause = "Resume"
 	}
-	btn(w-563, 23, 94, alarm, "alerts", 0)
-	btn(w-461, 23, 86, pause, "pause", 0)
-	btn(w-367, 23, 63, "Help", "help", 0)
-	btn(w-296, 23, 62, "Quit", "quit", 0)
+	btn(w-488, 19, 88, alarm, "alerts", 0)
+	btn(w-392, 19, 80, pause, "pause", 0)
+	btn(w-304, 19, 60, "Help", "help", 0)
+	btn(w-236, 19, 56, "Quit", "quit", 0)
 	ask, act := "Start Ask mode", "ask"
 	if p.asking {
 		ask, act = "Ask window open", ""
@@ -204,8 +192,8 @@ func (p *panel) header(c painter, side bool, btn drawButton, label drawLabel, ad
 	if p.hasLock() || p.waiting {
 		ask, act = "Lockdown", "tab7"
 	}
-	btn(w-225, 23, 201, ask, act, accent)
-	y := 86
+	btn(w-172, 19, 148, ask, act, accent)
+	y := 76
 	if !side {
 		x := 24
 		for _, k := range navOrder {
@@ -217,46 +205,49 @@ func (p *panel) header(c painter, side bool, btn drawButton, label drawLabel, ad
 			col := muted
 			a := "tab" + number(k)
 			if k == p.tab || p.hover == a {
-				col = teal
-				c.round(x, y, width-3, 32, 8, selectedBG, selectedBG)
+				col = accent
+				c.round(x, y, width-3, 32, controlRadius, selectedBG, selectedBG)
+				if k == p.tab {
+					c.round(x+width/2-11, y+29, 20, 2, 1, accent, accent)
+				}
 			}
-			c.label(x, y, width-3, 32, 13, col, true, true, t)
+			c.label(x, y, width-3, 32, metaSize, col, true, true, t)
 			add(x, y, width-3, 32, a, "")
 			x += width
 		}
 		y += 42
 	}
 	if p.hasLock() && p.edit == nil {
-		c.round(24, y, w-48, 46, 9, 0x572638, 0x401e32)
-		label(43, y, w-270, 46, 15, 0xffa4ac, true, "LOCKDOWN    /    "+p.locked.status())
-		btn(w-221, y+6, 186, "Restore connectivity", "unlock", pink)
-		y += 56
+		c.round(24, y, w-48, 46, controlRadius+6, dangerBanner, dangerBanner)
+		label(43, y, w-270, 46, leadSize, danger, true, "LOCKDOWN    /    "+p.locked.status())
+		btn(w-216, y+6, 186, "Restore connectivity", "unlock", accent)
+		y += 58
 	} else if (p.tab == dashboard || p.tab == 1) && p.edit == nil {
 		// Keep the machine-wide actions separate from the TCP list filters.
-		c.round(24, y, w-48, 46, 10, panelBG, panelBG)
-		glyph(c, 40, y+14, lockdown, pink)
-		label(71, y, 153, 46, 15, text, true, "Network lockdown")
-		label(230, y, w-640, 46, 14, muted, false, "All apps   ·   Internet + LAN")
+		c.round(24, y, w-48, 46, controlRadius+6, panelBG, panelBG)
+		glyph(c, 40, y+14, lockdown, danger)
+		label(71, y, 153, 46, leadSize, text, true, "Network lockdown")
+		label(216, y, w-608, 46, bodySize, muted, false, "All apps   ·   Internet + LAN")
 		in, out := blockAllIn, blockAllOut
 		if p.waiting {
 			in, out = "", ""
 		}
-		btn(w-406, y+6, 180, "Block all incoming…", in, pink)
-		btn(w-218, y+6, 182, "Block all outgoing…", out, pink)
-		y += 56
+		btn(w-378, y+6, 168, "Block all incoming…", in, danger)
+		btn(w-202, y+6, 172, "Block all outgoing…", out, danger)
+		y += 58
 	}
 	return y
 }
 
 func (p *panel) activity(c painter, x, y, w, h int) {
 	card(c, x, y, w, h)
-	glyph(c, x+21, y+21, 10, blue)
-	c.label(x+52, y+13, 198, 33, 18, text, true, false, "Network traffic")
+	glyph(c, x+21, y+21, 10, download)
+	c.label(x+52, y+13, 198, 33, sectionSize, text, true, false, "Network traffic")
 	for i, name := range []string{"Download", "Upload"} {
 		a := x + w - 215 + i*109
-		col := []int{blue, teal}[i]
+		col := []int{download, upload}[i]
 		c.round(a, y+25, 9, 9, 5, col, col)
-		c.label(a+16, y+14, 86, 30, 13, muted, false, false, name)
+		c.label(a+16, y+14, 86, 30, metaSize, muted, false, false, name)
 	}
 	graph := p.snap.Graph
 	peak := int64(1024)
@@ -264,23 +255,23 @@ func (p *panel) activity(c painter, x, y, w, h int) {
 		peak = max(peak, r.Down, r.Up)
 	}
 	peak = (peak + 1023) / 1024 * 1024
-	left, right, top, bottom := x+93, x+w-26, y+68, y+h-39
+	left, right, top, bottom := x+104, x+w-32, y+60, y+h-38
 	steps := 4
-	if h < 200 {
+	if h < 210 {
 		steps = 2
 	}
 	for i := 0; i <= steps; i++ {
 		py := bottom - i*(bottom-top)/steps
-		c.fill(left, py, right-left, 1, 0x21344d)
-		c.label(x+17, py-11, 75, 22, 11, muted, false, false, rateText(peak*int64(i)/int64(steps)))
+		c.fill(left, py, right-left, 1, lineBG)
+		c.label(x+20, py-11, 82, 22, metaSize, muted, false, false, rateText(peak*int64(i)/int64(steps)))
 	}
 	for i := 0; i <= 4; i++ {
 		px := left + (right-left)*i/4
-		c.fill(px, top, 1, bottom-top, 0x1b2b42)
+		c.fill(px, top, 1, bottom-top, grid)
 		t := []string{"−120s", "−90s", "−60s", "−30s", "Now"}[i]
-		c.label(px-24, bottom+7, 48, 22, 12, muted, false, true, t)
+		c.label(px-24, bottom+7, 48, 22, metaSize, muted, false, true, t)
 	}
-	for i, col := range []int{blue, teal} {
+	for i, col := range []int{download, upload} {
 		var pts []point
 		for j, r := range graph {
 			v := r.Down
@@ -290,7 +281,7 @@ func (p *panel) activity(c painter, x, y, w, h int) {
 			pts = append(pts, point{right - (len(graph)-1-j)*(right-left)/60, bottom - int(float64(bottom-top)*float64(v)/float64(peak))})
 		}
 		if len(pts) > 1 {
-			c.line(pts, []int{0x1a4169, 0x164945}[i], 6)
+			c.line(pts, overlay(panelBG, col, 13), 5)
 			c.line(pts, col, 2)
 		}
 		if len(pts) > 0 {
@@ -317,70 +308,85 @@ func (p *panel) overview(c painter, y int, btn drawButton, label drawLabel, add 
 	}
 	available := h - y - 39
 	small := available < 475
-	cw := (w - 48 - 42) / 4
-	ch := 100
+	ch := 88
 	if small {
-		ch = 74
+		ch = 72
 	}
+	// The four metrics share a surface. Compute edges separately so the
+	// final column lines up even when the width isn't divisible by four.
+	card(c, 24, y, w-48, ch)
+	values := []string{rateText(last.Down), rateText(last.Up), number(len(apps)), number(counts[0])}
 	for i, name := range []string{"Download", "Upload", "Active apps", "TCP sessions"} {
-		x := 24 + (cw+14)*i
-		col := []int{blue, teal, purple, amber}[i]
-		card(c, x, y, cw, ch)
-		c.round(x+16, y+(ch-40)/2, 40, 40, 13, []int{0x183963, 0x104141, 0x302b56, 0x433425}[i], 0x172b45)
-		glyph(c, x+27, y+ch/2-9, []int{8, 9, 0, 1}[i], col)
-		label(x+69, y+ch/2-30, cw-75, 25, 14, muted, false, name)
-		size := 24
-		if cw < 232 {
-			size = 20
+		x := 24 + (w-48)*i/4
+		cw := 24 + (w-48)*(i+1)/4 - x
+		if i > 0 {
+			c.fill(x, y+16, 1, ch-32, lineBG)
 		}
-		label(x+69, y+ch/2-5, cw-73, 34, size, col, true, []string{rateText(last.Down), rateText(last.Up), number(len(apps)), number(counts[0])}[i])
-		if !small && i < 2 && len(s.Graph) > 1 {
-			start := max(0, len(s.Graph)-28)
-			var spark []point
-			var peak int64 = 1
-			for _, v := range s.Graph[start:] {
-				peak = max(peak, []int64{v.Down, v.Up}[i])
+		col := []int{download, upload, secondary, secondary}[i]
+		ink := text
+		if i < 2 {
+			ink = col
+			if !small && len(s.Graph) > 1 {
+				// Keep the activity trace above the value, away from long units.
+				recent := s.Graph[max(0, len(s.Graph)-28):]
+				peak := int64(1)
+				points := make([]point, len(recent))
+				for _, v := range recent {
+					peak = max(peak, []int64{v.Down, v.Up}[i])
+				}
+				for j, v := range recent {
+					val := []int64{v.Down, v.Up}[i]
+					points[j] = point{x + cw - 84 + j*64/(len(recent)-1), y + 36 - int(16*float64(val)/float64(peak))}
+				}
+				c.line(points, col, 1)
 			}
-			for k, v := range s.Graph[start:] {
-				val := []int64{v.Down, v.Up}[i]
-				spark = append(spark, point{x + 16 + k*(cw-32)/(len(s.Graph)-start-1), y + ch - 8 - int(val*10/peak)})
+		} else {
+			act := "tab" + number(i-2)
+			if p.hover == act {
+				c.round(x+8, y+8, cw-16, ch-16, cardRadius-8, raised, raised)
+				col = accent
 			}
-			c.line(spark, col, 1)
+			label(x+cw-28, y, 20, ch, 17, muted, false, "›")
+			add(x, y, cw, ch, act, "")
 		}
-		if i >= 2 {
-			add(x, y, cw, ch, "tab"+number(i-2), "")
+		glyph(c, x+20, y+ch/2-9, []int{8, 9, 0, 1}[i], col)
+		label(x+52, y+ch/2-24, cw-64, 20, metaSize, muted, false, name)
+		size := 20
+		if cw < 228 {
+			size = 17
 		}
+		label(x+52, y+ch/2-4, cw-64, 30, size, ink, true, values[i])
 	}
-	y += ch + 16
-	right := min(365, max(280, (w-64)*32/100))
-	left := w - 64 - right
-	x := 40 + left
+	y += ch + 12
+	right := min(365, max(280, (w-60)*32/100))
+	left := w - 60 - right
+	x := 36 + left
 	plot := max(152, (h-y-52)*56/100)
 	if small {
 		plot = h - y - 38
 	}
 	p.activity(c, 24, y, left, plot)
 	card(c, x, y, right, plot)
-	label(x+20, y+12, right-40, 34, 18, text, true, "Connection direction")
-	colors := []int{0, teal, blue, purple}
+	label(x+20, y+12, right-40, 34, sectionSize, text, true, "Connection direction")
+	colors := []int{0, upload, download, unknown}
 	ly := y + plot - 117
-	if plot >= 264 {
+	if plot >= 248 {
 		cy := y + 48 + (plot-163)/2
 		cx := x + right/2
 		r := min(79, (plot-179)/2)
-		arcLine(c, cx, cy, r, 0, 2*math.Pi, lineBG, 13)
+		arcLine(c, cx, cy, r, 0, 2*math.Pi, lineBG, 11)
 		start := -math.Pi / 2
 		for j := 1; j <= 3; j++ {
 			if counts[j] == 0 {
 				continue
 			}
 			end := start + 2*math.Pi*float64(counts[j])/float64(counts[0])
-			arcLine(c, cx, cy, r, start, end-math.Min(0.035, (end-start)/3), colors[j], 13)
+			arcLine(c, cx, cy, r, start, end-math.Min(0.035, (end-start)/3), colors[j], 11)
 			start = end
 		}
-		c.label(cx-48, cy-16, 96, 32, 23, text, true, true, number(counts[0]))
+		c.label(cx-48, cy-16, 96, 32, 19, text, true, true, number(counts[0]))
 	} else {
-		ly = y + 48
+		ly = y + max(40, (plot-96+40)/2)
 	}
 	for i := 1; i <= 3; i++ {
 		a := "jump" + number(i)
@@ -388,47 +394,47 @@ func (p *panel) overview(c painter, y int, btn drawButton, label drawLabel, add 
 			c.round(x+12, ly, right-24, 31, 7, lineBG, lineBG)
 		}
 		c.round(x+23, ly+11, 9, 9, 5, colors[i], colors[i])
-		label(x+43, ly, right-145, 31, 14, muted, false, directionNames[i])
-		c.label(x+right-98, ly, 60, 31, 15, colors[i], true, true, number(counts[i]))
-		label(x+right-30, ly, 23, 31, 17, muted, false, "›")
+		label(x+43, ly, right-145, 31, bodySize, muted, false, directionNames[i])
+		c.label(x+right-98, ly, 60, 31, leadSize, colors[i], true, true, number(counts[i]))
+		label(x+right-30, ly, 23, 31, 16, muted, false, "›")
 		add(x+12, ly, right-24, 31, a, "")
 		ly += 32
 	}
 	if !small {
-		y += plot + 16
+		y += plot + 12
 		bh := h - y - 38
 		card(c, 24, y, left, bh)
-		label(44, y+12, left-160, 32, 18, text, true, "Top apps by TCP sessions")
-		label(left-62, y+12, 80, 32, 13, blue, true, "All apps  ›")
+		label(44, y+12, left-160, 32, sectionSize, text, true, "Top apps by TCP sessions")
+		label(left-62, y+12, 80, 32, metaSize, download, true, "All apps  ›")
 		add(left-72, y+9, 104, 35, "tab0", "")
 		n := min(5, (bh-59)/30)
 		if len(apps) == 0 {
-			label(44, y+56, left-40, 24, 14, muted, false, "No active apps in this sample")
+			label(44, y+56, left-40, 24, bodySize, muted, false, "No active apps in this sample")
 		}
 		for i := 0; i < min(n, len(apps)); i++ {
 			e := apps[i]
 			py := y + 52 + i*(bh-61)/max(n, 1)
-			clr := []int{blue, teal, purple, amber, coral}[i]
-			label(45, py, 167, 28, 14, text, false, e.app)
+			clr := ranking
+			label(45, py, 167, 28, bodySize, text, false, e.app)
 			c.round(212, py+10, left-257, 8, 4, lineBG, lineBG)
 			c.round(212, py+10, max(4, (left-257)*len(e.rows)/len(apps[0].rows)), 8, 4, clr, clr)
-			c.label(left-30, py, 40, 28, 14, text, true, true, number(len(e.rows)))
+			c.label(left-30, py, 40, 28, bodySize, text, true, true, number(len(e.rows)))
 		}
 		card(c, x, y, right, bh)
-		glyph(c, x+20, y+19, 5, teal)
-		label(x+49, y+12, right-56, 32, 18, text, true, "Windows Firewall")
+		glyph(c, x+20, y+19, 5, accent)
+		label(x+49, y+12, right-56, 32, sectionSize, text, true, "Windows Firewall")
 		status, ink := "Checking profiles…", muted
 		if s.Policy.Warning != "" {
-			status, ink = "Check firewall settings", amber
+			status, ink = "Check firewall settings", warning
 		} else if s.Policy.Checked > 0 {
-			status, ink = "On for active profiles", teal
+			status, ink = "On for active profiles", live
 		}
-		label(x+21, y+47, right-34, 26, 15, ink, true, status)
+		label(x+21, y+47, right-34, 26, leadSize, ink, true, status)
 		if bh > 155 {
-			label(x+21, y+76, right-35, 25, 14, muted, false, countNoun(len(s.Policy.Catalog), "rule", "rules")+" in inventory")
+			label(x+21, y+72, right-35, 25, bodySize, muted, false, countNoun(len(s.Policy.Catalog), "rule", "rules")+" in inventory")
 		}
 		btn(x+17, y+bh-52, (right-42)/2, "View rules", "tab5", 0)
-		btn(x+25+(right-42)/2, y+bh-52, (right-42)/2, "Lockdown", "tab7", pink)
+		btn(x+25+(right-42)/2, y+bh-52, (right-42)/2, "Lockdown", "tab7", danger)
 	}
 	note := p.notice
 	if note == "" {
@@ -437,20 +443,20 @@ func (p *panel) overview(c painter, y int, btn drawButton, label drawLabel, add 
 	if s.Trouble+s.Policy.Warning != "" {
 		note = s.Trouble + " " + s.Policy.Warning
 	}
-	label(25, h-33, w-50, 26, 13, muted, false, note)
+	label(24, h-33, w-50, 26, metaSize, muted, false, note)
 }
 
 func (p *panel) lockPage(c painter, y int, btn drawButton, label drawLabel, add addHit) {
 	w, h := p.width, p.height
 	if p.hasLock() {
 		card(c, 24, y, w-48, 141)
-		label(47, y+12, w-90, 35, 20, pink, true, "Network lockdown")
-		label(47, y+51, w-90, 29, 15, text, false, p.locked.status())
+		label(47, y+12, w-90, 35, sectionSize, danger, true, "Network lockdown")
+		label(47, y+51, w-90, 29, leadSize, text, false, p.locked.status())
 		hint := "Restore connectivity above to end this block before choosing another."
 		if p.locked.Problem {
 			hint = "Review the dedicated rules in Windows Firewall. Duplicate or unrecognized rules cannot be removed here."
 		}
-		label(47, y+84, w-90, 32, 14, muted, false, hint)
+		label(47, y+84, w-90, 32, bodySize, muted, false, hint)
 	} else {
 		compact := h-y < 475
 		step := min(108, (h-y-111)/3)
@@ -460,7 +466,7 @@ func (p *panel) lockPage(c painter, y int, btn drawButton, label drawLabel, add 
 			if i > 0 {
 				c.fill(45, py, w-90, 1, lineBG)
 			}
-			label(46, py+step/2-17, 145, 34, 16, text, true, t)
+
 			left := 198
 			names := [][]string{{"Incoming", "Outgoing", "Both directions"}, {"Internet only", "Internet + LAN"}, {"5 min", "15 min", "30 min", "60 min", "Until manually disabled"}}[i]
 			acts := [][]string{{"flow1", "flow2", "flow3"}, {"internet", "everything"}, {"time0", "time1", "time2", "time3", "time4"}}[i]
@@ -472,11 +478,12 @@ func (p *panel) lockPage(c painter, y int, btn drawButton, label drawLabel, add 
 			if !compact {
 				dy -= 13
 			}
+			label(46, dy, 145, 34, leadSize, text, true, t)
 			for j, n := range names {
 				selected := i == 0 && p.plan.Mode == j+1 || i == 1 && p.plan.LAN == (j == 1) || i == 2 && p.plan.Minutes == durations[j]
 				tone := 0
 				if selected {
-					tone = accent
+					tone = selectedBG
 				}
 				size := width - 8
 				if i == 2 && j == 4 {
@@ -496,11 +503,11 @@ func (p *panel) lockPage(c painter, y int, btn drawButton, label drawLabel, add 
 				if i == 2 && p.plan.Minutes == 0 {
 					tip = "Persists across restarts. Restore connectivity here to remove only these rules."
 				}
-				label(left, dy+40, w-left-50, 22, 14, muted, false, tip)
+				label(left, dy+40, w-left-50, 22, bodySize, muted, false, tip)
 			}
 		}
 		y += step*3 + 25
-		label(26, y, w-290, 34, 14, amber, true, "May interrupt trading, remote access, downloads and calls.")
+		label(26, y, w-290, 34, bodySize, warning, true, "May interrupt trading, remote access, downloads and calls.")
 		act := "applyLock"
 		if p.busy || p.asking || p.snap.Policy.Checked == 0 {
 			act = ""
@@ -512,10 +519,10 @@ func (p *panel) lockPage(c painter, y int, btn drawButton, label drawLabel, add 
 		if p.plan.Mode == outbound {
 			review = "Review outgoing block…"
 		}
-		btn(w-245, y, 221, review, act, pink)
-		if h-y >= 151 {
-			label(26, y+63, w-58, 26, 15, text, true, "What gets blocked")
-			label(26, y+95, w-58, 25, 14, muted, false, "This applies to all apps, services and users, even if you filtered the Connections list.")
+		btn(w-245, y, 221, review, act, danger)
+		if h-y >= 160 {
+			label(26, y+63, w-58, 26, leadSize, text, true, "What gets blocked")
+			label(26, y+95, w-58, 25, bodySize, muted, false, "This applies to all apps, services and users, even if you filtered the Connections list.")
 		}
 	}
 	note := p.notice
@@ -534,5 +541,5 @@ func (p *panel) lockPage(c painter, y int, btn drawButton, label drawLabel, add 
 	if p.waiting {
 		note = "Review the Windows administrator prompt and confirm your choice."
 	}
-	label(25, h-36, w-50, 30, 14, muted, false, note)
+	label(25, h-36, w-50, 30, bodySize, muted, false, note)
 }

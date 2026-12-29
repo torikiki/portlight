@@ -1,4 +1,4 @@
-Portlight 2.7 native beta  |  x64 Windows 10 and 11
+Portlight 2.8.1 native beta  |  x64 Windows 10 and 11
 
 The Windows executable uses Go 1.26.6 and the standard library only.
 The included COFF resource contains the icon and the asInvoker manifest.
@@ -15,6 +15,7 @@ To cross-compile from Linux
     GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags="-s -w -H=windowsgui" -o Portlight.exe .
 
 Components
+  theme.go               text sizes, colors, shared controls and rows
   dashboard.go           navigation, dashboard and lockdown controls
   lockdown.go            direction choices, scope, ownership and rollback
   lockdown_windows.go    timed WFP filters, persistent rules, tray menu
@@ -116,7 +117,7 @@ Connections validation on Windows
      reports the skipped member. Repeat with a search limited to one PID.
      Verify that unrelated sessions remain and firewall rules are unchanged.
 
-2.6 dashboard previews
+Dashboard previews
     PORTLIGHT_PREVIEW=/tmp go test -buildvcs=false -count=1 -run TestDashboardAndLockdown
 
 2.6 validation in a disposable Windows VM with local console access

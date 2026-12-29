@@ -6,20 +6,6 @@ import (
 	"time"
 )
 
-const (
-	bg         = 0x081223
-	panelBG    = 0x101e34
-	lineBG     = 0x223650
-	text       = 0xf5f5fb
-	muted      = 0xa2b7d1
-	accent     = teal
-	white      = 0xf3f3ff
-	pink       = 0xffa5a8
-	amber      = 0xffcd6b
-	selectedBG = 0x123947
-	live       = 0x40dbb9
-)
-
 type point struct{ x, y int }
 type painter interface {
 	round(x, y, w, h, r, top, bottom int)
@@ -75,14 +61,13 @@ func (p *panel) content(c painter, side bool) {
 	w, h := p.width, p.height
 
 	s := p.snap
-	compact := h < 650
+
 	add := func(x, y, width, height int, act, id string) {
 		p.hits = append(p.hits, hit{x, y, width, height, act, id})
 	}
 	label := func(x, y, width, height, size, color int, bold bool, t string) {
 		c.label(x, y, width, height, size, color, bold, false, t)
 	}
-	pill := func(x, y, width, height, col int) { c.round(x, y, width, height, height/2, col, col) }
 	btn := func(x, y, width int, title, action string, tone int) {
 		if p.edit != nil {
 			switch action {
@@ -90,45 +75,31 @@ func (p *panel) content(c painter, side bool) {
 				action = ""
 			}
 		}
-		col, ink := 0x1b304d, text
-		switch tone {
-		case accent:
-			col, ink = accent, bg
-		case pink:
-			col, ink = 0x402438, pink
-		case amber:
-			col, ink = 0x362b1c, amber
-		case white:
-			col, ink = white, bg
+		if action != "" {
+			add(x, y, width, controlHeight, action, "")
 		}
-		if action == "" {
-			col, ink = 0x121e32, 0x80869b
-		} else {
-			add(x, y, width, 34, action, "")
-			if p.hover == action {
-				col, ink = white, bg
-				if tone == white {
-					col = accent
-				}
-			}
+		col, ink := buttonColors(tone, action != "", p.hover == action)
+		c.round(x, y, width, controlHeight, controlRadius, col, col)
+		if tone == selectedBG && action != "" {
+			selectedMark(c, x, y, width)
 		}
-		c.round(x, y, width, 34, 9, col, col)
-		c.label(x+2, y, width-4, 34, 14, ink, true, true, title)
+		c.label(x+2, y, width-4, controlHeight, bodySize, ink, true, true, title)
 	}
 	c.fill(0, 0, w+2, h+2, bg)
 	y := 196
 	if p.ask {
 		brand(c, 24, 16)
-		label(228, 0, w-500, 68, 15, amber, true, "ASK MODE     /     Current Windows account")
+		label(228, 0, w-500, 68, leadSize, warning, true, "ASK MODE     /     Current Windows account")
 		btn(w-258, 18, 100, "Help", "help", 0)
-		btn(w-146, 18, 122, "Stop   Esc", "quit", pink)
-		c.round(24, 74, w-48, 108, 22, teal, blue)
-		label(46, 83, w-270, 40, 23, bg, true, countNoun(p.pending, "app", "apps")+" waiting for a decision")
-		label(46, 124, w-270, 23, 15, bg, false, "Attempts are blocked first. Select an app to allow a retry or keep it blocked.")
-		label(46, 147, w-270, 23, 14, bg, true, "Session decisions expire together. Other firewall rules still apply.")
+		btn(w-146, 18, 122, "Stop   Esc", "quit", danger)
+		card(c, 24, 74, w-48, 108)
+		c.fill(w-208, 92, 1, 72, lineBG)
+		label(46, 83, w-270, 40, 19, text, true, countNoun(p.pending, "app", "apps")+" waiting for a decision")
+		label(46, 124, w-270, 23, bodySize, secondary, false, "Attempts are blocked first. Select an app to allow a retry or keep it blocked.")
+		label(46, 147, w-270, 23, bodySize, warning, true, "Session decisions expire together. Other firewall rules still apply.")
 		sec := max(0, int(p.remaining.Seconds()))
-		label(w-180, 92, 145, 28, 12, bg, true, "AUTO-STOP IN")
-		label(w-180, 115, 145, 48, 32, bg, true, fmt.Sprintf("%02d:%02d", sec/60, sec%60))
+		label(w-180, 92, 145, 28, metaSize, muted, true, "AUTO-STOP IN")
+		label(w-180, 115, 145, 48, 25, accent, true, fmt.Sprintf("%02d:%02d", sec/60, sec%60))
 	} else {
 		y = p.header(c, side, btn, label, add)
 		if p.tab == dashboard {
@@ -142,13 +113,13 @@ func (p *panel) content(c painter, side bool) {
 		if p.tab == 1 {
 			// Leave room for a full TCP row below the lockdown strip.
 			if h < 498 {
-				y -= 4
+				y -= 3
 			}
 			x := 24
 			for i, name := range directionNames {
 				tone := 0
 				if p.direction == i {
-					tone = accent
+					tone = selectedBG
 				}
 				width := []int{94, 136, 136, 136}[i]
 				btn(x, y, width, name+"   "+number(p.counts[i]), "dir"+number(i), tone)
@@ -157,11 +128,11 @@ func (p *panel) content(c painter, side bool) {
 			btn(w-191, y, 167, "+  Block a program", "choose", 0)
 			y += 46
 			if h < 498 {
-				y -= 6
+				y -= 4
 			}
 		} else if p.tab != 5 {
 			btn(w-191, y, 167, "+  Block a program", "choose", 0)
-			label(26, y, w-258, 34, 14, muted, false, "Select an application or search by name, address or process ID.")
+			label(24, y, w-258, 34, bodySize, muted, false, "Select an application or search by name, address or process ID.")
 			y += 46
 		}
 	}
@@ -174,7 +145,7 @@ func (p *panel) content(c painter, side bool) {
 	if connections {
 		sw = min(sw, w-626)
 	}
-	pill(24, y, sw, 34, 0x142641)
+	searchField(c, y, sw, p.searching)
 	add(24, y, sw-35, 34, "search", "")
 	q, ink := p.query, text
 	if p.searching {
@@ -187,25 +158,25 @@ func (p *panel) content(c painter, side bool) {
 		}
 		ink = muted
 	}
-	label(40, y, sw-49, 34, 14, ink, false, q)
+	label(40, y, sw-49, 34, bodySize, ink, false, q)
 	if p.query != "" {
 		btn(24+sw-35, y, 35, "×", "clear", 0)
 	}
 	if connections {
 		p.connectionSwitch(c, w-475, y)
-		label(sw+38, y, w-520-sw, 34, 13, muted, false, countNoun(p.connectionCount, "connection", "connections"))
+		label(sw+38, y, w-520-sw, 34, metaSize, muted, false, countNoun(p.connectionCount, "connection", "connections"))
 	} else {
-		label(sw+40, y, w-sw-435, 34, 13, muted, false, countNoun(len(p.rows), "result", "results"))
+		label(sw+40, y, w-sw-435, 34, metaSize, muted, false, countNoun(len(p.rows), "result", "results"))
 	}
 	if !p.ask {
 		dns, shade := "DNS off", 0
 		if s.DNS {
-			dns, shade = "DNS on", amber
+			dns, shade = "DNS on", selectedBG
 		}
 		btn(w-265, y, 90, dns, "dns", shade)
-		rates, tone := "Enable rates", white
+		rates, tone := "Enable rates", 0
 		if s.Meter {
-			rates, tone = "Stop rates", amber
+			rates, tone = "Stop rates", 0
 		}
 		btn(w-167, y, 143, rates, "meter", tone)
 		if p.tab == 0 && s.Meter {
@@ -216,7 +187,7 @@ func (p *panel) content(c painter, side bool) {
 			btn(w-409, y, 136, order, "sort", 0)
 		}
 	}
-	y += 45
+	y += 46
 	headers := []string{"APPLICATION", "REMOTE ENDPOINT", "NETWORK", "STATE", "FIRST SEEN"}
 	cols := []int{42, w * 26 / 100, w * 52 / 100, w * 75 / 100, w * 88 / 100, w - 31}
 	if connections && s.Meter {
@@ -240,14 +211,14 @@ func (p *panel) content(c painter, side bool) {
 		cols = []int{42, w * 27 / 100, w * 49 / 100, w * 62 / 100, w * 75 / 100, w * 87 / 100, w - 31}
 	}
 	bottom := h - 137
-	c.round(24, y, w-48, bottom-y-4, 18, panelBG, panelBG)
+	c.round(24, y, w-48, bottom-y-4, cardRadius, panelBG, panelBG)
 	for i, t := range headers {
 		ink := muted
 		x, width := cols[i], cols[i+1]-cols[i]-5
 		if !p.ask && p.tab < len(p.columns) {
 			add(x-6, y, cols[i+1]-x, 34, "column", t)
 			if p.hover == "column"+t {
-				ink = white
+				ink = text
 			}
 			if o := p.columns[p.tab]; o.name == t {
 				ink = accent
@@ -255,34 +226,19 @@ func (p *panel) content(c painter, side bool) {
 				if o.descending {
 					arrow = "↓"
 				}
-				label(x-13, y, 13, 34, 13, ink, true, arrow)
+				label(x-13, y, 13, 34, metaSize, ink, true, arrow)
 			}
 		}
-		label(x, y, width, 34, 12, ink, true, t)
+		label(x, y, width, 34, metaSize, ink, true, t)
 	}
 	y += 34
-	rh := 52
-	if compact {
-		rh = 41
-	}
-	if h >= 650 && h < 795 {
-		rh = 46
-	}
+	rh := tableRowHeight(h)
 	p.visible = max(1, (bottom-y-6)/rh)
 	p.offset = max(0, min(max(0, len(p.rows)-p.visible), p.offset))
 	end := min(len(p.rows), p.offset+p.visible)
 	for i := p.offset; i < end; i++ {
 		e := p.rows[i]
-		if e.id == p.selected {
-			c.round(29, y, w-58, rh-1, 12, selectedBG, selectedBG)
-			pill(30, y+9, 4, rh-19, accent)
-		} else if p.hover == "row"+e.id {
-			c.round(29, y, w-58, rh-1, 12, 0x162c48, 0x162c48)
-		} else if e.child() {
-			c.fill(30, y, w-60, rh-1, 0x0d182d)
-		} else if i != p.offset {
-			c.fill(42, y, w-84, 1, 0x1b2c45)
-		}
+		p.rowBackground(c, e, y, rh, i)
 		indent := 0
 		if connections {
 			indent = p.connectionName(c, e, y, rh, e.child() && i+1 < len(p.rows) && p.rows[i+1].child() && p.rows[i+1].groupID == e.groupID)
@@ -295,12 +251,7 @@ func (p *panel) content(c painter, side bool) {
 		cell := func(j, indent int, a, b string, ink int, bold bool) {
 			x := cols[j] + indent
 			width := cols[j+1] - x - 10
-			if b == "" {
-				label(x, y, width, rh, 14, ink, bold, a)
-				return
-			}
-			label(x, y+rh/2-20, width, 21, 14, ink, bold, a)
-			label(x, y+rh/2+1, width, 19, 12, muted, false, b)
+			cellText(label, x, y, width, rh, a, b, ink, bold)
 		}
 		sub := ""
 		if len(e.rows) > 0 {
@@ -333,7 +284,7 @@ func (p *panel) content(c painter, side bool) {
 			if e.app != "" {
 				initial = strings.ToUpper(string([]rune(e.app)[0]))
 			}
-			avatar, letter := 0x203857, white
+			avatar, letter := controlBG, text
 			if e.id == p.selected {
 				avatar, letter = accent, bg
 			}
@@ -343,18 +294,18 @@ func (p *panel) content(c painter, side bool) {
 				x = 48
 				indent = 54
 			}
-			c.round(x, y+rh/2-15, 30, 30, 11, avatar, avatar)
-			c.label(x, y+rh/2-15, 30, 30, 14, letter, true, true, initial)
+			c.round(x, y+rh/2-15, 30, 30, controlRadius, avatar, avatar)
+			c.label(x, y+rh/2-15, 30, 30, bodySize, letter, true, true, initial)
 		}
 		cell(0, indent, e.app, sub, text, !e.child())
 		lastInk := muted
 		switch e.tail {
 		case "Enabled", "Blocked", "App block", "IP block", "TCP block":
-			lastInk = pink
+			lastInk = danger
 		case "Allowed":
 			lastInk = live
 		case "Pending":
-			lastInk = amber
+			lastInk = warning
 		}
 		if p.ask || p.tab >= 4 {
 			cell(1, 0, e.middle, "", text, false)
@@ -366,7 +317,7 @@ func (p *panel) content(c painter, side bool) {
 			if v.Status == "Verified" {
 				color = live
 			} else if v.Status == "Digest mismatch" {
-				color = pink
+				color = danger
 			}
 			cell(1, 0, v.Status, v.Publisher, color, false)
 			down, up := "—", "—"
@@ -381,8 +332,12 @@ func (p *panel) content(c painter, side bool) {
 					up += " *"
 				}
 			}
-			cell(2, 0, down, "", white, false)
-			cell(3, 0, up, "", accent, true)
+			downInk, upInk := text, text
+			if s.Meter {
+				downInk, upInk = download, upload
+			}
+			cell(2, 0, down, "", downInk, false)
+			cell(3, 0, up, "", upInk, false)
 			cell(4, 0, s.first(e, 0), "", muted, false)
 			cell(5, 0, e.tail, "", lastInk, false)
 		} else {
@@ -410,7 +365,7 @@ func (p *panel) content(c painter, side bool) {
 			if e.group() {
 				state = e.detail
 				if state == "Mixed" {
-					stateInk = amber
+					stateInk = warning
 					est := 0
 					for _, row := range e.rows {
 						if row.State == "Established" {
@@ -447,7 +402,7 @@ func (p *panel) content(c painter, side bool) {
 		if p.ask {
 			empty = "No matching blocked attempts yet. Close this window to end filtering."
 		}
-		c.label(30, y, w-60, 40, 15, muted, false, true, empty)
+		c.label(30, y, w-60, 40, leadSize, muted, false, true, empty)
 	}
 	y = bottom
 	sel, ok := p.chosen()
@@ -476,8 +431,8 @@ func (p *panel) content(c painter, side bool) {
 			summary = p.details(sel)
 		}
 	}
-	label(26, y+1, w-245, 27, 14, text, true, path)
-	label(26, y+26, w-245, 24, 13, muted, false, summary)
+	label(24, y+1, w-245, 27, bodySize, text, true, path)
+	label(24, y+26, w-245, 24, metaSize, muted, false, summary)
 	prev, next := "", ""
 	if p.offset > 0 {
 		prev = "prev"
@@ -491,7 +446,7 @@ func (p *panel) content(c painter, side bool) {
 	if end > 0 {
 		page = fmt.Sprintf("%d–%d", p.offset+1, end)
 	}
-	c.label(w-225, y+5, 100, 34, 13, muted, false, true, page)
+	c.label(w-225, y+5, 100, 34, metaSize, muted, false, true, page)
 	y += 59
 	enabled := func(condition bool, id string) string {
 		if ok && condition {
@@ -502,23 +457,23 @@ func (p *panel) content(c painter, side bool) {
 	btn(24, y, 100, "Inspect", enabled(true, "inspect"), accent)
 	if p.ask {
 		btn(134, y, 165, "Allow for session", enabled(validID(sel.path) && sel.tail != "Allowed", "allow"), accent)
-		btn(309, y, 158, "Keep blocked", enabled(sel.tail != "Blocked", "deny"), pink)
-		label(488, y, w-520, 34, 14, muted, false, "Decisions cover the whole app, all destinations.")
+		btn(309, y, 158, "Keep blocked", enabled(sel.tail != "Blocked", "deny"), danger)
+		label(488, y, w-520, 34, bodySize, muted, false, "Decisions cover the whole app, all destinations.")
 	} else {
 		can := !p.busy && sel.path != ""
 		if ok && s.Policy.appBlocked(sel.path) {
-			btn(134, y, 140, "App blocked", "", pink)
+			btn(134, y, 140, "App blocked", "", danger)
 		} else if !can && !p.busy && p.tab == 1 && ok && len(sel.rows) == 1 && requestFor("resolve", sel.rows[0]).valid() {
-			btn(134, y, 140, "Find & block app", "resolve", pink)
+			btn(134, y, 140, "Find & block app", "resolve", danger)
 		} else {
-			btn(134, y, 140, "Block app", enabled(can, "block"), pink)
+			btn(134, y, 140, "Block app", enabled(can, "block"), danger)
 		}
 		if p.tab == 0 {
 			btn(284, y, 155, "Connections", enabled(true, "drill"), 0)
 			btn(449, y, 152, "Firewall rules", enabled(sel.path != "", "appRules"), 0)
 		} else if p.tab != 4 {
 			if sel.path != "" || !ok {
-				btn(284, y, 142, "Block IP", enabled(can && sel.ip != "" && (change{"block", sel.path, sel.ip, 0}).valid() == nil, "ip"), pink)
+				btn(284, y, 142, "Block IP", enabled(can && sel.ip != "" && (change{"block", sel.path, sel.ip, 0}).valid() == nil, "ip"), danger)
 			}
 			ep, closeAct := "", ""
 			start := 436
@@ -541,20 +496,20 @@ func (p *panel) content(c painter, side bool) {
 					closeAct = "disconnect"
 				}
 			}
-			btn(start, y, 165, "Block endpoint", ep, pink)
+			btn(start, y, 165, "Block endpoint", ep, danger)
 			if p.tab == 1 {
 				if sel.group() {
 					title := "Disconnect group"
 					if n := eligible; n > 0 {
 						title = "Disconnect group (" + number(n) + ")"
 					}
-					btn(start+175, y, 202, title, closeAct, amber)
+					btn(start+175, y, 202, title, closeAct, warning)
 					// Make a mouse press invalid if the group changes before release.
 					if closeAct == "disconnectGroup" {
 						p.hits[len(p.hits)-1].id = plan.stamp()
 					}
 				} else {
-					btn(start+175, y, 137, "Disconnect", closeAct, amber)
+					btn(start+175, y, 137, "Disconnect", closeAct, warning)
 				}
 			}
 		}
@@ -599,7 +554,7 @@ func (p *panel) content(c painter, side bool) {
 			for _, r := range s.Policy.Rules {
 				if r.matchesEndpoint(sel.rows[0]) {
 					note = "TCP block saved. An existing session may still appear. Disconnect closes one current IPv4 session."
-					col = amber
+					col = warning
 					break
 				}
 			}
@@ -610,13 +565,13 @@ func (p *panel) content(c painter, side bool) {
 	}
 	if s.Trouble != "" || s.Policy.Warning != "" {
 		note = strings.TrimSpace(s.Trouble + " " + s.Policy.Warning)
-		col = amber
+		col = warning
 	}
 	if p.missed > 0 {
 		note = fmt.Sprintf("%d events could not be displayed. Stop Ask mode if an app is missing.", p.missed)
-		col = amber
+		col = warning
 	}
-	label(25, h-35, w-50, 29, 13, col, false, note)
+	label(24, h-35, w-50, 29, metaSize, col, false, note)
 }
 func (p *panel) details(e entry) string {
 	s := p.snap
