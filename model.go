@@ -61,6 +61,7 @@ func (m *monitor) update(now time.Time, rows []endpoint, counts map[uint64]traff
 	if m.Started == 0 {
 		m.Started = m.Now
 	}
+	keepDirection(m.Live, rows)
 	m.Live = rows
 	m.remember(rows)
 	m.Trouble = trouble

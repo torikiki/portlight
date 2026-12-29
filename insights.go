@@ -110,6 +110,27 @@ func appGroupKey(e endpoint) string {
 	return "pid-" + number(int(e.PID))
 }
 func socketKey(e endpoint) endpoint { e.State = ""; e.Direction = 0; return e }
+
+// Windows only reports the initiator of an established session. Carry it from
+// the previous sample while the session closes. The path is not compared
+// because it can become unavailable once the owning process exits.
+func keepDirection(previous, rows []endpoint) {
+	known := map[connectionRequest]int{}
+	for _, e := range previous {
+		if e.Remote != "" && e.direction() != 3 {
+			known[requestFor("", e)] = e.Direction
+		}
+	}
+	for i := range rows {
+		e := &rows[i]
+		if e.State != "Closing" || e.direction() != 3 {
+			continue
+		}
+		if d := known[requestFor("", *e)]; d != 0 {
+			e.Direction = d
+		}
+	}
+}
 func (m *monitor) remember(rows []endpoint) {
 	if m.firstSeen == nil {
 		m.firstSeen = map[string]int64{}

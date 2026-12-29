@@ -55,8 +55,10 @@ Connections filters before grouping or disconnecting. Counts reflect your
 search. Incoming means the other device started the TCP connection. Outgoing
 means your PC initiated it. Replies can transfer data in either direction.
 Portlight reads the TCP handshake through Windows IP Helper without enabling
-rate counters. Closing sessions, loopback and unsupported reads can appear
-as Unknown. The monitor samples TCP. It cannot show every packet or UDP flow.
+rate counters. Closing sessions keep the direction last seen while they were
+open. Loopback, unsupported reads and sessions first seen while closing can
+appear as Unknown. The monitor samples TCP. It cannot show every packet or
+UDP flow.
 
 NETWORK LOCKDOWN    /    NEW IN 2.5
 

@@ -123,6 +123,42 @@ func TestTimes(t *testing.T) {
 		t.Fatal("app/socket lifetime mismatch")
 	}
 }
+func TestClosingKeepsDirection(t *testing.T) {
+	for _, d := range []int{inbound, outbound} {
+		m := monitor{}
+		tick := int64(10)
+		step := func(e endpoint) int {
+			tick += 2
+			m.update(time.Unix(tick, 0), []endpoint{e}, nil, "")
+			return m.Live[0].direction()
+		}
+		open := demoSnapshot().Live[0]
+		open.State, open.Direction = "Established", d
+		closing := open
+		closing.State, closing.Direction = "Closing", 3
+		if step(closing) != 3 {
+			t.Fatal("direction invented for a session first seen closing")
+		}
+		step(open)
+		exited := closing
+		exited.Path, exited.App = "", "PID"
+		// The direction must survive repeated samples and process exit.
+		if step(closing) != d || step(closing) != d || step(exited) != d {
+			t.Fatal("closing session lost its direction")
+		}
+		other := closing
+		other.Port++
+		if step(other) != 3 {
+			t.Fatal("direction leaked to another socket")
+		}
+		step(open)
+		reused := open
+		reused.Direction = 3
+		if step(reused) != 3 {
+			t.Fatal("open session must use its own handshake")
+		}
+	}
+}
 func TestControlsWithFeatures(t *testing.T) {
 	s := illustrated()
 	for _, w := range []int{868, 888, 960, 1120, 1224, 1510} {
