@@ -24,6 +24,7 @@ var (
 	fillPath    = plus.NewProc("GdipFillPath")
 	dropBrush   = plus.NewProc("GdipDeleteBrush")
 	newPen      = plus.NewProc("GdipCreatePen1")
+	penJoin     = plus.NewProc("GdipSetPenLineJoin")
 	dropPen     = plus.NewProc("GdipDeletePen")
 	lines       = plus.NewProc("GdipDrawLinesI")
 	bitmap      = gdi.NewProc("StretchDIBits")
@@ -103,6 +104,8 @@ func (s *surface) stroke(pts []point, color, width int) bool {
 		return false
 	}
 	defer dropPen.Call(pen)
+	// The default miter join extends far beyond the point of a steep spike.
+	penJoin.Call(pen, 2)
 	coords := make([][2]int32, len(pts))
 	for i, p := range pts {
 		coords[i] = [2]int32{int32(s.px(p.x)), int32(s.px(p.y))}

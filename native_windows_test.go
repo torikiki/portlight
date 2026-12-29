@@ -35,6 +35,49 @@ func TestNativeFirewallRead(t *testing.T) {
 	}
 }
 
+// Chart lines must stay close to their samples, even at a steep spike.
+func TestNativeSpikeStaysInBounds(t *testing.T) {
+	const w, h, apex, base, width = 60, 260, 100, 180, 5
+	dc, _, _ := gdi.NewProc("CreateCompatibleDC").Call(0)
+	if dc == 0 {
+		t.Fatal("no memory DC")
+	}
+	defer gdi.NewProc("DeleteDC").Call(dc)
+	bm, _, _ := gdi.NewProc("CreateBitmap").Call(w, h, 1, 32, 0)
+	if bm == 0 {
+		t.Fatal("no bitmap")
+	}
+	prev, _, _ := selectObj.Call(dc, bm)
+	defer func() {
+		selectObj.Call(dc, prev)
+		del.Call(bm)
+	}()
+	gdi.NewProc("PatBlt").Call(dc, 0, 0, w, h, 0x42)
+	s := surface{dc: dc, scale: 1}
+	defer s.begin()()
+	if !s.plus {
+		t.Skip("GDI+ unavailable")
+	}
+	if !s.stroke([]point{{10, base}, {20, apex}, {30, base}, {40, apex}, {50, base}}, 0xffffff, width) {
+		t.Fatal("stroke failed")
+	}
+	first, last := -1, -1
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			if c, _, _ := gdi.NewProc("GetPixel").Call(dc, uintptr(x), uintptr(y)); c&0xffffff != 0 {
+				if first < 0 {
+					first = y
+				}
+				last = y
+			}
+		}
+	}
+	t.Log("Rows drawn", first, "to", last)
+	if first < 0 || first < apex-width || last > base+width {
+		t.Errorf("spike drawn from %d to %d for samples between %d and %d", first, last, apex, base)
+	}
+}
+
 func TestNativeObservations(t *testing.T) {
 	t.Log("Service PIDs", len(serviceNames()))
 	file, err := os.Executable()

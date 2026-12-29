@@ -89,7 +89,7 @@ func (c *preview) label(x, y, w, h, size, col int, bold, center bool, t string) 
 	fmt.Fprintf(c, "<text x='%d' y='%d' font-weight='%s' font-size='%d' fill='#%06x' text-anchor='%s'>%s</text>", x, y+h/2+size/3, weight, size, col, anchor, html.EscapeString(t))
 }
 func (c *preview) line(pts []point, col, width int) {
-	fmt.Fprintf(c, "<polyline fill='none' stroke='#%06x' stroke-width='%d' points='", col, width)
+	fmt.Fprintf(c, "<polyline fill='none' stroke-linejoin='round' stroke='#%06x' stroke-width='%d' points='", col, width)
 	for _, p := range pts {
 		fmt.Fprintf(c, "%d,%d ", p.x, p.y)
 	}
