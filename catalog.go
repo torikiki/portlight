@@ -167,13 +167,22 @@ func (r firewallRule) caution() bool {
 	n := strings.ToLower(r.Name)
 	return r.Group != "" || r.Service != "" && r.Service != "*" || r.Package != "" && r.Package != "*" || strings.HasPrefix(n, "@") || strings.Contains(n, "windows") || strings.Contains(n, "microsoft") || strings.HasPrefix(p, "%systemroot%") || strings.HasPrefix(p, "%windir%") || strings.Contains(p, "\\windows\\") || strings.EqualFold(p, "system") || strings.Contains(p, "\\windowsapps\\")
 }
+
+// A Portlight block covers one address. Show it without the netmask or range
+// that Windows adds. Lockdown lists stay as they are.
+func (r firewallRule) host() string {
+	if strings.Contains(r.Remote, ",") {
+		return r.Remote
+	}
+	return normalizedList(r.Remote, true)
+}
 func (r firewallRule) heading() string {
 	if r.Managed {
 		if r.RemotePorts != "" && r.RemotePorts != "*" {
-			return r.program() + "  ·  " + targetText(strings.Split(r.Remote, "/")[0], uint16(mustPort(r.RemotePorts)))
+			return r.program() + "  ·  " + targetText(r.host(), uint16(mustPort(r.RemotePorts)))
 		}
 		if r.Remote != "" && r.Remote != "*" {
-			return r.program() + "  ·  " + strings.Split(r.Remote, "/")[0]
+			return r.program() + "  ·  " + r.host()
 		}
 		return r.program() + "  ·  All destinations"
 	}
@@ -353,7 +362,7 @@ func inventory(s snapshot, f filters, query string) []entry {
 		dest := v.Remote
 		tcp := uint16(0)
 		if v.Managed {
-			dest = strings.Split(dest, "/")[0]
+			dest = v.host()
 			if v.Protocol == 6 {
 				tcp = uint16(mustPort(v.RemotePorts))
 				dest = targetText(dest, tcp)
