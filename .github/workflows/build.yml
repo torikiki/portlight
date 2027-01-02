@@ -10,6 +10,22 @@ permissions:
   contents: read
 
 jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      # The runner is discarded afterwards, so the rule test may run here.
+      - name: Run all tests on Windows with the race detector
+        env:
+          PORTLIGHT_LIVE: '1'
+        run: go test -buildvcs=false -race -count=1 -v ./...
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

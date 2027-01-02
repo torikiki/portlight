@@ -5,7 +5,8 @@ import (
 	"testing"
 )
 
-// These Windows-only smoke tests read local state and make no rule changes.
+// These Windows-only smoke tests read local state. Only TestNativeRuleRoundTrip
+// changes firewall rules, and it is skipped unless PORTLIGHT_LIVE is set.
 func TestNativeTables(t *testing.T) {
 	for _, v6 := range []bool{false, true} {
 		for _, udp := range []bool{false, true} {
@@ -32,6 +33,55 @@ func TestNativeFirewallRead(t *testing.T) {
 	}
 	if p.Warning != "" {
 		t.Log(p.Warning)
+	}
+}
+
+// Opt-in, for a disposable machine. The rules only match documentation
+// addresses, which are never routed, and each one is removed again.
+func TestNativeRuleRoundTrip(t *testing.T) {
+	if os.Getenv("PORTLIGHT_LIVE") != "1" {
+		t.Skip("set PORTLIGHT_LIVE=1 on a disposable Windows machine")
+	}
+	blocked := func(c change) bool {
+		t.Helper()
+		p, err := (windowsHost{}).readPolicy()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range p.Rules {
+			if r.key() == c.key() {
+				return r.Enabled
+			}
+		}
+		return false
+	}
+	for _, c := range []change{
+		{"block", "", "192.0.2.1", 9},
+		{"block", "", "2001:db8::1", 9},
+		{"block", "C:\\Portlight test\\demo.exe", "192.0.2.1", 0},
+	} {
+		if blocked(c) {
+			t.Fatal("test rule already exists", c)
+		}
+		undo := c
+		undo.Action = "remove"
+		if err := editRule(c); err != nil {
+			editRule(undo)
+			t.Error("add", c, err)
+			continue
+		}
+		if !blocked(c) {
+			t.Error("new rule not listed", c)
+		}
+		if editRule(c) == nil {
+			t.Error("duplicate rule accepted", c)
+		}
+		if err := editRule(undo); err != nil {
+			t.Error("remove", c, err)
+		}
+		if blocked(c) {
+			t.Error("removed rule still listed", c)
+		}
 	}
 }
 
