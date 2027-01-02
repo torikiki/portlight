@@ -48,6 +48,11 @@ func TestNativeRuleRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		for _, r := range p.Catalog {
+			if r.Name == c.key() {
+				t.Logf("stored as %q, program %q, port %q", r.Remote, r.Path, r.RemotePorts)
+			}
+		}
 		for _, r := range p.Rules {
 			if r.key() == c.key() {
 				return r.Enabled
@@ -66,8 +71,9 @@ func TestNativeRuleRoundTrip(t *testing.T) {
 		undo := c
 		undo.Action = "remove"
 		if err := editRule(c); err != nil {
-			editRule(undo)
 			t.Error("add", c, err)
+			blocked(c)
+			editRule(undo)
 			continue
 		}
 		if !blocked(c) {
