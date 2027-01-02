@@ -106,51 +106,51 @@ func counters() (map[uint64]traffic, error) {
 	}
 	return values, err
 }
-func (windowsHost) collect() ([]endpoint, map[uint64]traffic, string) {
+func (windowsHost) collect() ([]endpoint, map[uint64]traffic, string, []socketTable) {
 	out := []endpoint{}
 	problems := []string{}
+	var unread []socketTable
 	paths := map[uint32]string{}
 	var hints map[uint32]string
-	for _, udp := range []bool{false, true} {
-		for _, v6 := range []bool{false, true} {
-			rows, err := table(v6, udp)
-			if err != nil {
-				problems = append(problems, fmt.Sprintf("%s%d: %v", map[bool]string{true: "UDP", false: "TCP"}[udp], map[bool]int{true: 6, false: 4}[v6], err))
+	for _, t := range socketTables {
+		rows, err := table(t.v6, t.udp)
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("%s%d: %v", map[bool]string{true: "UDP", false: "TCP"}[t.udp], map[bool]int{true: 6, false: 4}[t.v6], err))
+			unread = append(unread, t)
+			continue
+		}
+		for _, e := range rows {
+			if e.PID == uint32(os.Getpid()) {
 				continue
 			}
-			for _, e := range rows {
-				if e.PID == uint32(os.Getpid()) {
-					continue
-				}
-				p, ok := paths[e.PID]
-				if !ok {
-					p = processName(e.PID)
-					paths[e.PID] = p
-				}
-				e.Path = p
-				e.App = base(p)
-				if p == "" {
-					e.App = fmt.Sprintf("PID %d", e.PID)
-					if hints == nil {
-						hints = processHints()
-					}
-					if n := hints[e.PID]; n != "" {
-						e.App = fmt.Sprintf("PID %d  ·  %s", e.PID, safeString(n))
-					}
-					if e.PID == 4 {
-						e.App = "System"
-					}
-				}
-				if e.Remote != "" {
-					e.Direction = tcpDirection(e)
-				}
-				out = append(out, e)
+			p, ok := paths[e.PID]
+			if !ok {
+				p = processName(e.PID)
+				paths[e.PID] = p
 			}
+			e.Path = p
+			e.App = base(p)
+			if p == "" {
+				e.App = fmt.Sprintf("PID %d", e.PID)
+				if hints == nil {
+					hints = processHints()
+				}
+				if n := hints[e.PID]; n != "" {
+					e.App = fmt.Sprintf("PID %d  ·  %s", e.PID, safeString(n))
+				}
+				if e.PID == 4 {
+					e.App = "System"
+				}
+			}
+			if e.Remote != "" {
+				e.Direction = tcpDirection(e)
+			}
+			out = append(out, e)
 		}
 	}
 	values, err := counters()
 	if err != nil {
 		problems = append(problems, "Adapter counters: "+err.Error())
 	}
-	return out, values, strings.Join(problems, " / ")
+	return out, values, strings.Join(problems, " / "), unread
 }

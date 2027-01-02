@@ -131,3 +131,91 @@ func TestActionScope(t *testing.T) {
 		t.Error("removal scope")
 	}
 }
+
+func tcpRow(path, local string, port uint16) endpoint {
+	return endpoint{App: base(path), Path: path, Proto: "TCP", State: "Established", Local: local, Remote: "198.51.100.7", Scope: "External", PID: 10, Port: port, Peer: 443, Direction: outbound}
+}
+
+// Windows can lose the path, or report the next owner of the PID, once the
+// process exits. That is still the same session.
+func TestClosingSessionStaysOneEvent(t *testing.T) {
+	m := monitor{}
+	open := tcpRow("C:\\Demo\\app.exe", "192.0.2.5", 50000)
+	m.update(time.Unix(10, 0), []endpoint{open}, nil, "")
+	for i, path := range []string{"C:\\Demo\\app.exe", "", "C:\\Other\\next.exe", ""} {
+		e := open
+		e.State, e.Direction, e.Path, e.App = "Closing", 3, path, "PID 10"
+		if fresh := m.update(time.Unix(int64(12+2*i), 0), []endpoint{e}, nil, ""); len(fresh) != 0 {
+			t.Fatal("closing session raised an alert", fresh)
+		}
+		live := m.Live[0]
+		if len(m.Events) != 1 || live.Path != open.Path || live.App != open.App || m.Since[socketKey(live)] != 10 {
+			t.Fatalf("sample %d: %d events, %+v", i, len(m.Events), live)
+		}
+	}
+	// An open session must use the path Windows reports for it now.
+	other := open
+	other.Path, other.App = "C:\\Other\\next.exe", "next.exe"
+	m.update(time.Unix(30, 0), []endpoint{other}, nil, "")
+	if m.Live[0].Path != other.Path || len(m.Events) != 2 {
+		t.Fatal("open session kept an earlier path")
+	}
+}
+
+func TestFailedReadKeepsSessions(t *testing.T) {
+	tcp4 := socketTable{}
+	m := monitor{}
+	four := []endpoint{tcpRow("C:\\Demo\\a.exe", "192.0.2.5", 50000), tcpRow("C:\\Demo\\a.exe", "192.0.2.5", 50001)}
+	six := tcpRow("C:\\Demo\\b.exe", "2001:db8::5", 50000)
+	m.update(time.Unix(10, 0), []endpoint{four[0], four[1], six}, nil, "")
+	for _, at := range []int64{12, 14} {
+		m.update(time.Unix(at, 0), []endpoint{six}, nil, "TCP4", tcp4)
+		if len(m.Live) != 1 || m.Live[0] != six {
+			t.Fatal("unread sessions listed as live", m.Live)
+		}
+	}
+	// One session closed and another opened while the table was unreadable.
+	opened := tcpRow("C:\\Demo\\a.exe", "192.0.2.5", 50002)
+	m.update(time.Unix(16, 0), []endpoint{four[0], opened, six}, nil, "")
+	if len(m.Events) != 4 || m.Events[3].endpoint != opened {
+		t.Fatal("history after a failed read", len(m.Events))
+	}
+	if m.Since[socketKey(four[0])] != 10 || m.Since[socketKey(six)] != 10 || m.Since[socketKey(opened)] != 16 {
+		t.Fatal("first seen after a failed read", m.Since)
+	}
+	m.update(time.Unix(18, 0), []endpoint{four[0], four[1], opened, six}, nil, "")
+	if len(m.Events) != 5 || m.Since[socketKey(four[1])] != 18 {
+		t.Fatal("closed session was not forgotten")
+	}
+}
+
+type sampleHost struct {
+	platform
+	rows   []endpoint
+	unread []socketTable
+	alerts []record
+}
+
+func (h *sampleHost) collect() ([]endpoint, map[uint64]traffic, string, []socketTable) {
+	return h.rows, nil, "", h.unread
+}
+func (h *sampleHost) alert(list []record) { h.alerts = append(h.alerts, list...) }
+
+// Apps already running at launch are not new, even if the first read fails.
+func TestFailedFirstReadRaisesNoAlert(t *testing.T) {
+	h := &sampleHost{rows: []endpoint{tcpRow("C:\\Demo\\six.exe", "2001:db8::5", 50000)}, unread: []socketTable{{}}}
+	s := &service{sys: h}
+	s.Notify = true
+	s.sample()
+	h.rows = append([]endpoint{tcpRow("C:\\Demo\\four.exe", "192.0.2.5", 50000)}, h.rows...)
+	h.unread = nil
+	s.sample()
+	if len(h.alerts) != 0 || len(s.Events) != 2 {
+		t.Fatal("running app reported as new", h.alerts)
+	}
+	h.rows = append([]endpoint{tcpRow("C:\\Demo\\new.exe", "192.0.2.5", 50001)}, h.rows...)
+	s.sample()
+	if len(h.alerts) != 1 || h.alerts[0].App != "new.exe" {
+		t.Fatal("new app missed", h.alerts)
+	}
+}

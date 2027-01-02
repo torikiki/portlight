@@ -109,29 +109,36 @@ func appGroupKey(e endpoint) string {
 	}
 	return "pid-" + number(int(e.PID))
 }
-func socketKey(e endpoint) endpoint { e.State = ""; e.Direction = 0; return e }
 
-// Windows only reports the initiator of an established session. Carry it from
-// the previous sample while the session closes. The path is not compared
-// because it can become unavailable once the owning process exits.
-func keepDirection(previous, rows []endpoint) {
-	known := map[connectionRequest]int{}
+// The app name is a label. Without a path it depends on a process list hint.
+func socketKey(e endpoint) endpoint { e.App = ""; e.State = ""; e.Direction = 0; return e }
+
+// Windows only reports the initiator of an established session. Once the owning
+// process exits, its path is unavailable or belongs to the next process with
+// that PID. Carry both from the previous sample while the session closes.
+func keepClosing(previous, rows []endpoint) {
+	known := map[connectionRequest]endpoint{}
 	for _, e := range previous {
-		if e.Remote != "" && e.direction() != 3 {
-			known[requestFor("", e)] = e.Direction
+		if e.Remote != "" {
+			known[requestFor("", e)] = e
 		}
 	}
 	for i := range rows {
 		e := &rows[i]
-		if e.State != "Closing" || e.direction() != 3 {
+		if e.State != "Closing" {
 			continue
 		}
-		if d := known[requestFor("", *e)]; d != 0 {
-			e.Direction = d
+		old, ok := known[requestFor("", *e)]
+		if !ok {
+			continue
+		}
+		e.App, e.Path = old.App, old.Path
+		if e.direction() == 3 {
+			e.Direction = old.Direction
 		}
 	}
 }
-func (m *monitor) remember(rows []endpoint) {
+func (m *monitor) remember(rows, missing []endpoint) {
 	if m.firstSeen == nil {
 		m.firstSeen = map[string]int64{}
 	}
@@ -157,6 +164,10 @@ func (m *monitor) remember(rows []endpoint) {
 		if active[k] == 0 || active[k] > at {
 			active[k] = at
 		}
+	}
+	for _, e := range missing {
+		key := socketKey(e)
+		now[key] = m.Since[key]
 	}
 	m.First = active
 	m.Since = now
