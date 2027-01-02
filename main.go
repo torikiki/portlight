@@ -9,7 +9,7 @@ import (
 )
 
 type platform interface {
-	collect() ([]endpoint, map[uint64]traffic, string)
+	collect() ([]endpoint, map[uint64]traffic, string, []socketTable)
 	readPolicy() (policy, error)
 	apply(change) error
 	choose() (string, error)
@@ -57,7 +57,7 @@ func (s *service) refresh() {
 	s.Policy = p
 }
 func (s *service) sample() {
-	rows, counters, err := s.sys.collect()
+	rows, counters, trouble, unread := s.sys.collect()
 	s.Lock()
 	fn, gen := s.measure, s.generation
 	s.Unlock()
@@ -70,7 +70,7 @@ func (s *service) sample() {
 	if gen == s.generation {
 		s.Rates = s.samples.rates(now, counts)
 	}
-	fresh := s.update(now, rows, counters, err)
+	fresh := s.update(now, rows, counters, trouble, unread...)
 	show := s.Notify
 	s.Unlock()
 	if show && len(fresh) > 0 {

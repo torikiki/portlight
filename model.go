@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -47,23 +48,44 @@ type snapshot struct {
 	Trouble      string
 	Notify       bool
 }
+
+// One of the Windows socket tables. Each can fail to load on its own.
+type socketTable struct{ udp, v6 bool }
+
+var socketTables = []socketTable{{false, false}, {false, true}, {true, false}, {true, true}}
+
+func tableOf(e endpoint) socketTable {
+	return socketTable{e.Proto == "UDP", strings.Contains(e.Local, ":")}
+}
+
 type monitor struct {
 	firstSeen map[string]int64
 	snapshot
+	sockets  []endpoint // last known sockets, including those in unread tables
 	previous map[endpoint]bool
+	baseline map[socketTable]bool
 	known    map[string]bool
 	counters map[uint64]traffic
 	last     time.Time
 }
 
-func (m *monitor) update(now time.Time, rows []endpoint, counts map[uint64]traffic, trouble string) []record {
+func (m *monitor) update(now time.Time, rows []endpoint, counts map[uint64]traffic, trouble string, unread ...socketTable) []record {
 	m.Now = now.Unix()
 	if m.Started == 0 {
 		m.Started = m.Now
 	}
-	keepDirection(m.Live, rows)
+	// A failed read says nothing about which sockets closed. Remember them
+	// until that table can be read again, without listing them as live.
+	var missing []endpoint
+	for _, e := range m.sockets {
+		if slices.Contains(unread, tableOf(e)) {
+			missing = append(missing, e)
+		}
+	}
+	keepClosing(m.sockets, rows)
 	m.Live = rows
-	m.remember(rows)
+	m.remember(rows, missing)
+	m.sockets = slices.Concat(rows, missing)
 	m.Trouble = trouble
 	var delta traffic
 	for id, c := range counts {
@@ -85,9 +107,9 @@ func (m *monitor) update(now time.Time, rows []endpoint, counts map[uint64]traff
 	}
 	m.last = now
 	m.counters = counts
-	first := m.known == nil
-	if first {
+	if m.known == nil {
 		m.known = map[string]bool{}
+		m.baseline = map[socketTable]bool{}
 	}
 	seen := make(map[endpoint]bool, len(rows))
 	var fresh []record
@@ -101,14 +123,22 @@ func (m *monitor) update(now time.Time, rows []endpoint, counts map[uint64]traff
 			m.Events = append(m.Events, event)
 			if e.Path != "" && !m.known[strings.ToLower(e.Path)] {
 				m.known[strings.ToLower(e.Path)] = true
-				if !first {
+				if m.baseline[tableOf(e)] {
 					fresh = append(fresh, event)
 				}
 			}
 		}
 		seen[key] = true
 	}
+	for _, e := range missing {
+		seen[socketKey(e)] = true
+	}
 	m.previous = seen
+	for _, t := range socketTables {
+		if !slices.Contains(unread, t) {
+			m.baseline[t] = true
+		}
+	}
 	if len(m.Events) > 1500 {
 		m.Events = m.Events[len(m.Events)-1500:]
 	}
