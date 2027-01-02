@@ -56,7 +56,7 @@ GOOS=windows GOARCH=amd64 go vet -buildvcs=false ./...
 GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags="-s -w -H=windowsgui" -o Portlight.exe .
 ```
 
-The [build notes](BUILD.txt) cover resource generation, Windows-only smoke tests and a manual validation plan. Portable tests exercise synthetic connections, rule handling, group selection and layout. Live firewall enforcement, prompts and native rendering still need Windows validation.
+The [build notes](BUILD.txt) cover resource generation, Windows-only smoke tests and a manual validation plan. Portable tests exercise synthetic connections, rule handling, group selection and layout. GitHub Actions also runs the Windows-only tests on a Windows runner. Live firewall enforcement, prompts and native rendering still need Windows validation.
 
 ## Before changing network access
 

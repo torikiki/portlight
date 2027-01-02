@@ -59,8 +59,8 @@ Connections filters before grouping or disconnecting. Counts reflect your
 search. Incoming means the other device started the TCP connection. Outgoing
 means your PC initiated it. Replies can transfer data in either direction.
 Portlight reads the TCP handshake through Windows IP Helper without enabling
-rate counters. Closing sessions keep the direction last seen while they were
-open. Loopback, unsupported reads and sessions first seen while closing can
+rate counters. Closing sessions keep the app and direction last seen while
+they were open. Loopback, unsupported reads and sessions first seen while closing can
 appear as Unknown. The monitor samples TCP. It cannot show every packet or
 UDP flow.
 
@@ -362,10 +362,11 @@ description "Portlight outbound control v1". Do not reset the firewall.
 
 VALIDATION
 Cross-compiled on Linux. Logic, event parsing and simulated layout checks
-passed. The program has not been run on Windows. The native interface,
-signatures, service and TCP reads, DNS, administrator prompts, live
-blocking, group and single disconnects, rule edits, policy export/import
-and cleanup still need Windows verification. No live firewall policy was modified during testing.
+passed. Automated tests on a Windows runner read the socket tables, firewall
+rules, services and signatures, then add and remove test firewall rules.
+The program itself has not been run on Windows. The native interface, DNS,
+administrator prompts, live blocking, group and single disconnects, rule
+edits and policy export/import still need Windows verification.
 Keep antivirus and existing Windows Firewall protections on.
 
 Microsoft references

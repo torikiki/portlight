@@ -47,8 +47,15 @@ Components
 
 The non-Windows test suite checks synthetic socket data, rule validation,
 history and rate calculations, a simulated event payload, review queue,
-dashboard views and control positions. The Windows-only read tests and
-actual WFP enforcement require Windows. None of the tests creates a block.
+dashboard views and control positions. GitHub Actions also runs the whole
+suite on Windows, including the Windows-only read tests. WFP enforcement
+is not tested automatically.
+
+By default no test creates a firewall rule. TestNativeRuleRoundTrip adds and
+removes blocks for reserved documentation addresses. TestNativeAddressFormats
+edits and removes a disabled rule. Both need administrator rights and are
+skipped unless PORTLIGHT_LIVE is set to 1, as it is in GitHub Actions. Set it
+only on a disposable Windows machine.
 
 All required resources are included. No downloads are needed for a rebuild
 with the listed toolchain. Additional optional checks on Linux
