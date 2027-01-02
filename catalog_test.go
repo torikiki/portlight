@@ -181,3 +181,24 @@ func TestNormalizedChanges(t *testing.T) {
 		t.Fatal("wrong value accepted")
 	}
 }
+
+// Windows stores one IPv6 address as a range and one IPv4 address with a mask.
+func TestStoredHostForms(t *testing.T) {
+	for stored, want := range map[string]string{
+		"192.0.2.1/255.255.255.255": "192.0.2.1",
+		"2001:db8::1-2001:db8::1":   "2001:db8::1",
+		"2001:db8::1/128":           "2001:db8::1",
+	} {
+		r := firewallRule{Name: "x", Remote: stored, RemotePorts: "443", Protocol: 6, Managed: true}
+		if !(editRequest{}).applied(r, property{"RemoteAddresses", want}) {
+			t.Error("edit not recognized", stored)
+		}
+		rows := inventory(snapshot{Policy: policy{Catalog: buildCatalog([]firewallRule{r})}}, filters{}, "")
+		if target := targetText(want, 443); rows[0].middle != target || !strings.HasSuffix(r.heading(), target) {
+			t.Error("rule shown with the wrong target", stored, rows[0].middle, r.heading())
+		}
+	}
+	if (editRequest{}).applied(firewallRule{Remote: "2001:db8::1-2001:db8::2"}, property{"RemoteAddresses", "2001:db8::1"}) {
+		t.Error("wider range accepted as one address")
+	}
+}

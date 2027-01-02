@@ -5,8 +5,16 @@ import (
 	"testing"
 )
 
-// These Windows-only smoke tests read local state. Only TestNativeRuleRoundTrip
-// changes firewall rules, and it is skipped unless PORTLIGHT_LIVE is set.
+// Tests that change firewall rules call this first.
+func liveOnly(t *testing.T) {
+	t.Helper()
+	if os.Getenv("PORTLIGHT_LIVE") != "1" {
+		t.Skip("set PORTLIGHT_LIVE=1 on a disposable Windows machine")
+	}
+}
+
+// These Windows-only smoke tests read local state. The ones that change
+// firewall rules are skipped unless PORTLIGHT_LIVE is set.
 func TestNativeTables(t *testing.T) {
 	for _, v6 := range []bool{false, true} {
 		for _, udp := range []bool{false, true} {
@@ -39,9 +47,7 @@ func TestNativeFirewallRead(t *testing.T) {
 // Opt-in, for a disposable machine. The rules only match documentation
 // addresses, which are never routed, and each one is removed again.
 func TestNativeRuleRoundTrip(t *testing.T) {
-	if os.Getenv("PORTLIGHT_LIVE") != "1" {
-		t.Skip("set PORTLIGHT_LIVE=1 on a disposable Windows machine")
-	}
+	liveOnly(t)
 	blocked := func(c change) bool {
 		t.Helper()
 		p, err := (windowsHost{}).readPolicy()
@@ -88,6 +94,74 @@ func TestNativeRuleRoundTrip(t *testing.T) {
 		if blocked(c) {
 			t.Error("removed rule still listed", c)
 		}
+	}
+}
+
+// Windows rewrites addresses when it stores them. Rule edits and lockdown
+// compare the stored value with the request. This rule is never enabled.
+func TestNativeAddressFormats(t *testing.T) {
+	liveOnly(t)
+	const name = "Portlight test, address formats"
+	err := firewall(func(_, rules *object) error {
+		if n, err := namedCount(rules, name); err != nil || n != 0 {
+			t.Fatal("test rule already exists", n, err)
+		}
+		o, err := makeObject(&clsRule)
+		if err != nil {
+			return err
+		}
+		defer o.release()
+		for _, prop := range []property{{"Name", name}, {"Protocol", 256}, {"Direction", 2}, {"Action", 0}, {"Enabled", false}} {
+			v, err := o.call(prop.k, 4, prop.v)
+			v.free()
+			if err != nil {
+				return err
+			}
+		}
+		v, err := rules.call("Add", 1, o)
+		v.free()
+		if err != nil {
+			return err
+		}
+		defer func() {
+			v, err := rules.call("Remove", 1, name)
+			v.free()
+			if err != nil {
+				t.Error("remove", err)
+			}
+		}()
+		each := func(fn func(*object)) {
+			if err := eachRule(rules, func(o *object) {
+				if o.get("Name") == name {
+					fn(o)
+				}
+			}); err != nil {
+				t.Error(err)
+			}
+		}
+		for _, want := range []string{"192.0.2.1", "192.0.2.0/24", "192.0.2.1-192.0.2.9", "2001:db8::1", "2001:db8::/32", "2001:db8::1-2001:db8::9", "198.51.100.0/24,2001:db8::1,192.0.2.7", internetRanges} {
+			prop := property{"RemoteAddresses", want}
+			each(func(o *object) {
+				v, err := o.call(prop.k, 4, prop.v)
+				v.free()
+				if err != nil {
+					t.Error(want, err)
+				}
+			})
+			each(func(o *object) {
+				r := readFull(o)
+				if !(editRequest{}).applied(r, prop) {
+					t.Errorf("%s stored as %s", want, r.Remote)
+				}
+				if want == internetRanges && !matchesScope(r.Remote, false) {
+					t.Errorf("lockdown ranges stored as %s", r.Remote)
+				}
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -242,8 +242,9 @@ func (q editRequest) applied(r firewallRule, p property) bool {
 	return false
 }
 
-// Compare canonical sets, accepting reordered entries and IPv4 netmasks
-// returned by COM. Report a verification failure for unexpected rewrites.
+// Compare canonical sets, accepting reordered entries and the forms returned
+// by COM: IPv4 netmasks, and a range from an IPv6 address to itself. Report a
+// verification failure for unexpected rewrites.
 func normalizedList(s string, addresses bool) string {
 	if s == "" || s == "*" {
 		return "*"
@@ -276,6 +277,9 @@ func normalizedList(s string, addresses bool) string {
 				r, e2 := netip.ParseAddr(b)
 				if e1 == nil && e2 == nil {
 					v = l.String() + "-" + r.String()
+					if l == r {
+						v = l.String()
+					}
 				}
 			}
 		}

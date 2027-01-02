@@ -5,7 +5,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"net/netip"
 	"runtime"
 	"strconv"
 	"strings"
@@ -178,17 +177,9 @@ func readRule(o *object) (rule, bool) {
 		return rule{}, false
 	}
 	p := o.get("ApplicationName")
-	ip := o.get("RemoteAddresses")
+	ip := normalizedList(o.get("RemoteAddresses"), true)
 	if ip == "*" {
 		ip = ""
-	} else {
-		ip = strings.TrimSuffix(ip, "/255.255.255.255")
-		if prefix, err := netip.ParsePrefix(ip); err == nil && prefix.Bits() == prefix.Addr().BitLen() {
-			ip = prefix.Addr().String()
-		}
-		if addr, err := netip.ParseAddr(ip); err == nil {
-			ip = addr.String()
-		}
 	}
 	proto := o.number("Protocol", nil)
 	var tcp uint16
